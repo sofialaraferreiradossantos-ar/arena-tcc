@@ -66,7 +66,22 @@ function AgendarHorario() {
     };
   }, []);
 
-  const quadraEscolhida = quadrasBanco.find(
+  // Só as quadras da modalidade escolhida (campo tipo_qd do banco)
+  const quadrasDaModalidade = quadra
+    ? quadrasBanco.filter((item) => item.tipo === quadra)
+    : quadrasBanco;
+
+  const escolherModalidade = (modalidade) => {
+    setQuadra(modalidade);
+    // A quadra escolhida antes pode não ser da nova modalidade
+    const atual = quadrasBanco.find((item) => String(item.id) === numeroQuadra);
+    if (atual && modalidade && atual.tipo !== modalidade) {
+      setNumeroQuadra("");
+      setHorario("");
+    }
+  };
+
+  const quadraEscolhida = quadrasDaModalidade.find(
     (item) => String(item.id) === numeroQuadra,
   );
   const nomeQuadra = quadraEscolhida?.nome || "";
@@ -257,7 +272,7 @@ function AgendarHorario() {
                 id="quadra"
                 className={styles.select}
                 value={quadra}
-                onChange={(e) => setQuadra(e.target.value)}
+                onChange={(e) => escolherModalidade(e.target.value)}
               >
                 <option value="">Selecione uma modalidade</option>
                 <option value="Beach Tennis">Beach Tennis</option>
@@ -274,16 +289,16 @@ function AgendarHorario() {
                 className={styles.select}
                 value={numeroQuadra}
                 onChange={(e) => setNumeroQuadra(e.target.value)}
-                disabled={carregandoQuadras || quadrasBanco.length === 0}
+                disabled={carregandoQuadras || quadrasDaModalidade.length === 0}
               >
                 <option value="">
                   {carregandoQuadras
                     ? "Carregando quadras..."
-                    : quadrasBanco.length === 0
+                    : quadrasDaModalidade.length === 0
                       ? "Nenhuma quadra disponível"
                       : "Selecione a quadra"}
                 </option>
-                {quadrasBanco.map((item) => (
+                {quadrasDaModalidade.map((item) => (
                   <option key={item.id} value={String(item.id)}>
                     {item.nome}
                   </option>

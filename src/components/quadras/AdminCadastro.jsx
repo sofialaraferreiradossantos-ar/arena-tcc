@@ -40,7 +40,7 @@ export default function AdminCadastro() {
       const resposta = await fetch(apiUrl("/auth/admin/cadastro"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome_adm: nome, email_adm: email, senha_adm: senha }),
+        body: JSON.stringify({ nome_usu: nome, email_usu: email, senha_usu: senha }),
       });
       const resultado = await resposta.json().catch(() => null);
 

@@ -3,10 +3,12 @@ const { validarId } = require("../utils/validacoes");
 const montarUpdate = require("../utils/montarUpdate");
 const { estornarNoStripe } = require("./stripe");
 
-// Formas aceitas no cadastro MANUAL (feito pelo administrador, ex.: pagamento
-// no balcão). Pagamentos online são criados pelo Stripe (forma "Online",
-// trocada para "Pix" ou "Cartão" quando o Stripe confirma).
-const FORMAS_PAGAMENTO = ["Pix", "Cartão", "Dinheiro"];
+// O pagamento é sempre on-line: Pix ou Cartão (pelo Stripe Checkout) ou
+// Fatura (fatura mensal do Stripe). Não existe pagamento em dinheiro.
+// Enquanto o cliente não termina de pagar, o Stripe grava a forma
+// provisória "Online", trocada para "Pix" ou "Cartão" quando ele confirma.
+// Esta lista vale para o cadastro e a edição feitos pelo administrador.
+const FORMAS_PAGAMENTO = ["Pix", "Cartão", "Fatura"];
 const STATUS_PAGAMENTO = ["pendente", "pago", "estornado", "cancelado"];
 
 // Regra de negócio: pagamento "pago" confirma o agendamento

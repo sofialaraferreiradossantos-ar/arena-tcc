@@ -651,9 +651,10 @@ module.exports = {
                 return erro(response, 409, "Esta reserva está na sua fatura mensal. Para cancelar, fale com a recepção.");
             }
 
-            // Pago no balcão (sem Stripe): o estorno precisa ser feito pela arena
+            // Pagamento registrado pelo administrador (sem sessão do Stripe):
+            // o estorno precisa ser feito pela arena
             if (pagamentos.some((p) => !p.stripe_session_id && p.status_pag === "pago")) {
-                return erro(response, 409, "Esta reserva foi paga na arena. Para cancelar, fale com a recepção.");
+                return erro(response, 409, "O pagamento desta reserva foi registrado pela administração. Para cancelar, fale com a recepção.");
             }
 
             let estornado = false;

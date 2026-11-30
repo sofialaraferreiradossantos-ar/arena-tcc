@@ -300,8 +300,10 @@ function ConteudoModulo({ modulo }) {
       await acao();
       setNotice(sucesso);
       await recarregar();
+      return true;
     } catch (error) {
       setErroBanco(mensagemErro(error));
+      return false;
     } finally {
       setSalvandoId(null);
     }
@@ -322,13 +324,16 @@ function ConteudoModulo({ modulo }) {
       if (dados.integrantes_torn === "" || dados.integrantes_torn === undefined) delete dados.integrantes_torn;
       else dados.integrantes_torn = Number(dados.integrantes_torn);
     }
-    await executar(
+    const deuCerto = await executar(
       "novo",
       () => requisicaoApi(caminho, { method: "POST", body: dados, autenticado: "admin" }),
       modulo === "torneios" ? "Torneio cadastrado com sucesso." : "Usuário cadastrado com sucesso.",
     );
-    setFormDados({});
-    setShowForm(false);
+    // Se deu erro, mantém o formulário aberto com o que foi digitado
+    if (deuCerto) {
+      setFormDados({});
+      setShowForm(false);
+    }
   };
 
   // Usuários: ativa ou inativa a conta (PATCH /usuarios/:id)

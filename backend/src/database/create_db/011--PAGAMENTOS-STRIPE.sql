@@ -5,7 +5,7 @@ USE bd_tcc_etim_124_arena;
 -- Execute uma única vez. Não apaga registros existentes.
 --
 -- stripe_session_id: id da sessão do Stripe Checkout (cs_test_... / cs_live_...).
---   Preenchido só em pagamentos online; NULL nos pagamentos manuais.
+--   Preenchido nos pagamentos do Stripe Checkout; NULL nas faturas mensais.
 --   Os dados do cartão NUNCA são gravados aqui: ficam no Stripe.
 --
 -- Novos valores usados pelo sistema:

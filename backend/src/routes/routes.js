@@ -180,9 +180,11 @@ router.delete(
 router.get("/quadras", QuadrasController.listarQuadras);
 router.get("/quadras/tipos", QuadrasController.listarTipos);
 router.get("/quadras/destaques", QuadrasController.listarDestaques);
-router.post("/quadras", uploadQuadras.single("imagem_qd"), QuadrasController.cadastrarQuadras);
-router.patch("/quadras/:id", uploadQuadras.single("imagem_qd"), QuadrasController.editarQuadras);
-router.delete("/quadras/:id", QuadrasController.apagarQuadras);
+// Cadastrar, editar e inativar: só administrador (o login é conferido
+// antes do upload, para não salvar a foto de quem não tem acesso)
+router.post("/quadras", exigirAdmin, uploadQuadras.single("imagem_qd"), QuadrasController.cadastrarQuadras);
+router.patch("/quadras/:id", exigirAdmin, uploadQuadras.single("imagem_qd"), QuadrasController.editarQuadras);
+router.delete("/quadras/:id", exigirAdmin, QuadrasController.apagarQuadras);
 
 
 // =====================================================
@@ -197,9 +199,10 @@ router.post("/torneios/:id/equipes", exigirAdmin, TorneiosController.cadastrarEq
 router.get("/torneios/:id/participantes", exigirAdmin, TorneiosController.listarParticipantesDoTorneio);
 // Inscrição pelo site: o cliente logado escolhe uma equipe e entra nela
 router.post("/torneios/:id/inscricao", exigirUsuario, TorneiosController.inscreverNoTorneio);
-router.post("/torneios", TorneiosController.cadastrarTorneios);
-router.patch("/torneios/:id", TorneiosController.editarTorneios);
-router.delete("/torneios/:id", TorneiosController.apagarTorneios);
+// Cadastrar, editar e inativar torneios: só administrador
+router.post("/torneios", exigirAdmin, TorneiosController.cadastrarTorneios);
+router.patch("/torneios/:id", exigirAdmin, TorneiosController.editarTorneios);
+router.delete("/torneios/:id", exigirAdmin, TorneiosController.apagarTorneios);
 
 
 // =====================================================

@@ -3,6 +3,7 @@ USE bd_tcc_etim_124_arena;
 -- =====================================================
 -- ARENA BEACH - NOTIFICAÇÕES
 -- Execute uma única vez, depois do 012. Não apaga registros existentes.
+-- Banco novo: não precisa, o 002 já cria esta tabela.
 --
 -- Para o CLIENTE (id_usu preenchido, para_admin = 0):
 --   torneio_proximo   -> lembrete quando o torneio dele está chegando

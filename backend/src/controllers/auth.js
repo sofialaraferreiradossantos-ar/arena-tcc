@@ -226,26 +226,27 @@ module.exports = {
 
   async adminCadastro(request, response) {
     try {
-      const { nome_adm, email_adm, senha_adm } = request.body || {};
-      const emailNormalizado = String(email_adm || "")
+      // Mesmos nomes das colunas da tabela usuarios (admin = tipo_usu 'admin')
+      const { nome_usu, email_usu, senha_usu } = request.body || {};
+      const emailNormalizado = String(email_usu || "")
         .trim()
         .toLowerCase();
 
-      if (!nome_adm || !emailNormalizado || !senha_adm) {
+      if (!nome_usu || !emailNormalizado || !senha_usu) {
         return response.status(400).json({
           sucesso: false,
           mensagem: "Nome, e-mail e senha são obrigatórios.",
         });
       }
 
-      if (String(nome_adm).length > 100 || !validarEmail(emailNormalizado) || emailNormalizado.length > 100) {
+      if (String(nome_usu).length > 100 || !validarEmail(emailNormalizado) || emailNormalizado.length > 100) {
         return response.status(400).json({
           sucesso: false,
           mensagem: "Nome com até 100 caracteres e um e-mail válido são obrigatórios.",
         });
       }
 
-      if (String(senha_adm).length < 6 || String(senha_adm).length > 20) {
+      if (String(senha_usu).length < 6 || String(senha_usu).length > 20) {
         return response.status(400).json({
           sucesso: false,
           mensagem: "A senha deve ter entre 6 e 20 caracteres.",
@@ -264,7 +265,7 @@ module.exports = {
         });
       }
 
-      const hashedPassword = await bcrypt.hash(String(senha_adm), SALT_ROUNDS);
+      const hashedPassword = await bcrypt.hash(String(senha_usu), SALT_ROUNDS);
 
       // O administrador é gravado em usuarios com tipo_usu = 'admin', mas
       // fica "pendente" até outro administrador aprovar o acesso.
@@ -273,7 +274,7 @@ module.exports = {
           (nome_usu, email_usu, senha_usu, tipo_usu, status_usu, dt_cad)
          VALUES (?, ?, ?, 'admin', 'pendente', ?);`,
         [
-          String(nome_adm).trim(),
+          String(nome_usu).trim(),
           emailNormalizado,
           hashedPassword,
           new Date().toLocaleDateString("sv-SE"),
@@ -283,7 +284,7 @@ module.exports = {
       await notificarAdmins({
         tipo: "pedido_admin",
         titulo: "Novo pedido de acesso de administrador",
-        mensagem: `${String(nome_adm).trim()} (${emailNormalizado}) pediu acesso ao painel. Aprove ou recuse em Solicitações de acesso.`,
+        mensagem: `${String(nome_usu).trim()} (${emailNormalizado}) pediu acesso ao painel. Aprove ou recuse em Solicitações de acesso.`,
         link: "/administrador",
       });
 

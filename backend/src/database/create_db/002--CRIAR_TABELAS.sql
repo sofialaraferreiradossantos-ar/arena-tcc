@@ -35,7 +35,10 @@ CREATE TABLE quadras (
     valor_qd    DECIMAL(10,2)  NOT NULL,
     imagem_qd   VARCHAR(255)   NULL,
     destaque_qd TINYINT(1)     NOT NULL DEFAULT 0,
-    PRIMARY KEY (id_qd)
+    PRIMARY KEY (id_qd),
+    KEY idx_quadras_status (status_qd),
+    KEY idx_quadras_tipo (tipo_qd),
+    KEY idx_quadras_destaque (destaque_qd)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------
@@ -147,8 +150,10 @@ CREATE TABLE participantes_equipe (
 -- PAGAMENTOS
 -- Reserva de quadra (id_agend) OU inscrição em torneio (id_part):
 -- sempre um dos dois, nunca os dois (regra conferida também no back-end)
--- Banco novo: este arquivo já cria tudo. Os scripts 011, 012, 014, 015 e 016
--- servem só para atualizar um banco criado com a versão antiga do 002.
+-- Forma de pagamento (forma_pag): 'Pix', 'Cartão' ou 'Fatura' (sempre
+-- on-line); 'Online' enquanto o pagamento pelo Stripe não é concluído.
+-- Banco novo: este arquivo já cria tudo. Os scripts 008 a 016 servem só
+-- para atualizar um banco criado com a versão antiga do 002.
 -- --------------------------------------------------
 CREATE TABLE pagamentos (
     id_pag            INT(11)       NOT NULL AUTO_INCREMENT,
@@ -172,4 +177,34 @@ CREATE TABLE pagamentos (
         ON DELETE RESTRICT,
     CONSTRAINT ck_pagamentos_origem
         CHECK ((id_agend IS NOT NULL AND id_part IS NULL) OR (id_agend IS NULL AND id_part IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- --------------------------------------------------
+-- NOTIFICACOES (avisos do ícone de sino da barra superior)
+-- Cliente: id_usu preenchido e para_admin = 0 (lembrete de torneio).
+-- Administradores: id_usu nulo e para_admin = 1 (novo cliente, pedido de
+-- acesso, reserva paga ou cancelada, inscrição em torneio).
+-- tipo_not: 'torneio_proximo', 'pedido_admin', 'novo_cliente',
+--           'inscricao_torneio', 'nova_reserva' ou 'reserva_cancelada'
+-- chave_not impede gravar o mesmo lembrete duas vezes.
+-- --------------------------------------------------
+CREATE TABLE notificacoes (
+    id_not      INT(11)       NOT NULL AUTO_INCREMENT,
+    id_usu      INT(11)       NULL,
+    para_admin  TINYINT(1)    NOT NULL DEFAULT 0,
+    tipo_not    VARCHAR(30)   NOT NULL,
+    titulo_not  VARCHAR(120)  NOT NULL,
+    msg_not     VARCHAR(300)  NOT NULL,
+    link_not    VARCHAR(200)  NULL,
+    lida_not    TINYINT(1)    NOT NULL DEFAULT 0,
+    chave_not   VARCHAR(120)  NULL,
+    dt_not      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_not),
+    UNIQUE KEY uq_notificacoes_chave (chave_not),
+    KEY idx_notificacoes_usuario (id_usu, lida_not),
+    KEY idx_notificacoes_admin (para_admin, lida_not),
+    CONSTRAINT fk_notificacoes_usuario
+        FOREIGN KEY (id_usu) REFERENCES usuarios (id_usu)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
