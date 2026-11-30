@@ -139,6 +139,14 @@ const CARREGAR = {
 
 // Campos do formulário "Adicionar" de cada módulo
 const CAMPOS = {
+  quadras: [
+    { name: "nome_qd", placeholder: "Nome da quadra (ex.: Quadra 4)", maxLength: 100, required: true },
+    { name: "tipo_qd", placeholder: "Modalidade", options: ["Futevôlei", "Beach Tennis"], required: true },
+    { name: "desc_qd", placeholder: "Descrição", maxLength: 300, required: true },
+    { name: "valor_qd", placeholder: "Valor por hora (R$)", type: "number", required: true },
+    // Foto opcional: sem ela, a quadra usa a imagem padrão da arena
+    { name: "imagem_qd", placeholder: "Foto da quadra (opcional)", type: "file" },
+  ],
   usuarios: [
     { name: "nome_usu", placeholder: "Nome completo" },
     { name: "email_usu", placeholder: "E-mail", type: "email" },
@@ -173,8 +181,10 @@ const moduleData = {
     title: "Quadras",
     description:
       "Controle as quadras disponíveis, modalidades e situação de uso.",
+    action: "Adicionar quadra",
     // As quadras vêm do banco de dados (GET /quadras), não de dados fixos
     fonte: "quadras",
+    vazio: "Nenhuma quadra cadastrada.",
     rows: [],
   },
   agendamentos: {
@@ -309,12 +319,24 @@ function ConteudoModulo({ modulo }) {
     }
   };
 
-  // "Adicionar usuário" (POST /usuarios) e "Adicionar torneio" (POST /torneios)
+  // "Adicionar usuário" (POST /usuarios), "Adicionar torneio" (POST /torneios)
+  // e "Adicionar quadra" (POST /quadras, com foto opcional)
   const handleAdd = async (event) => {
     event.preventDefault();
-    const dados = { ...formDados };
+    let dados = { ...formDados };
     let caminho = "/usuarios";
-    if (modulo === "torneios") {
+    let sucesso = "Usuário cadastrado com sucesso.";
+    if (modulo === "quadras") {
+      caminho = "/quadras";
+      sucesso = "Quadra cadastrada com sucesso.";
+      // multipart: a foto vai no campo "imagem_qd", como o backend espera
+      const envio = new FormData();
+      Object.entries({ ...dados, status_qd: "disponivel" }).forEach(([campo, valor]) => {
+        if (valor !== undefined && valor !== "" && valor !== null) envio.append(campo, valor);
+      });
+      dados = envio;
+    } else if (modulo === "torneios") {
+      sucesso = "Torneio cadastrado com sucesso.";
       caminho = "/torneios";
       dados.status_torn = "aberto";
       ["limite_part_torn", "valor_part", "premiacao_torn", "modalidade_torn", "categoria_torn", "local_torn"].forEach((campo) => {
@@ -327,7 +349,7 @@ function ConteudoModulo({ modulo }) {
     const deuCerto = await executar(
       "novo",
       () => requisicaoApi(caminho, { method: "POST", body: dados, autenticado: "admin" }),
-      modulo === "torneios" ? "Torneio cadastrado com sucesso." : "Usuário cadastrado com sucesso.",
+      sucesso,
     );
     // Se deu erro, mantém o formulário aberto com o que foi digitado
     if (deuCerto) {
@@ -650,6 +672,24 @@ function ConteudoModulo({ modulo }) {
                         </option>
                       ))}
                     </select>
+                  ) : campo.type === "file" ? (
+                    // Arquivo não pode ser input controlado: guarda o File escolhido
+                    <label
+                      key={campo.name}
+                      style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: "200px", fontSize: "12px" }}
+                    >
+                      {campo.placeholder}
+                      <input
+                        type="file"
+                        accept="image/png, image/jpeg, image/gif"
+                        onChange={(event) =>
+                          setFormDados((atual) => ({
+                            ...atual,
+                            [campo.name]: event.target.files[0],
+                          }))
+                        }
+                      />
+                    </label>
                   ) : (
                   <input
                     key={campo.name}

@@ -23,7 +23,9 @@ export async function requisicaoApi(
   { method = "GET", body, autenticado = false } = {},
 ) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (envio de arquivo): o navegador define o Content-Type sozinho
+  const ehFormData = body instanceof FormData;
+  if (body !== undefined && !ehFormData) headers["Content-Type"] = "application/json";
   if (autenticado) {
     const chave = autenticado === "admin" ? "token_admin" : "token_sessao";
     headers.Authorization = `Bearer ${localStorage.getItem(chave) || ""}`;
@@ -35,7 +37,7 @@ export async function requisicaoApi(
     resposta = await fetch(apiUrl(path), {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || ehFormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new ErroApi(
