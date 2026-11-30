@@ -338,6 +338,29 @@ async function sincronizarEstorno(cobranca) {
     }
 }
 
+// Confere no Stripe os pagamentos on-line ainda "pendente" e libera os que
+// expiraram (cliente fechou a página sem pagar). O webhook já faz isso, mas
+// sem ele (ex.: rodando local sem "stripe listen") o horário ficaria preso
+// para sempre. Roda ao iniciar o servidor e a cada 1 minuto (index.js).
+async function liberarPagamentosExpirados() {
+    if (!stripe()) return 0;
+
+    const [pendentes] = await db.query(
+        "SELECT stripe_session_id FROM pagamentos WHERE status_pag = 'pendente' AND stripe_session_id IS NOT NULL;"
+    );
+
+    let liberados = 0;
+    for (const { stripe_session_id } of pendentes) {
+        try {
+            const atualizado = await sincronizarSessao(stripe_session_id);
+            if (atualizado && atualizado.status_pag !== "pendente") liberados += 1;
+        } catch (error) {
+            console.error(`[stripe] Não foi possível conferir a sessão ${stripe_session_id}:`, error.message);
+        }
+    }
+    return liberados;
+}
+
 // Busca o pagamento online e confere se ele é do usuário logado
 async function buscarPagamentoDoUsuario(idSessao, id_usu) {
     const [rows] = await db.query(
@@ -435,6 +458,9 @@ async function validarSessaoDaRequisicao(request, response) {
 }
 
 module.exports = {
+
+    // Usado pelo index.js (libera horários de pagamentos abandonados)
+    liberarPagamentosExpirados,
 
     // Usados pelas faturas mensais (controllers/faturas.js)
     stripe,
@@ -683,6 +709,13 @@ module.exports = {
                         mensagem: "Sessão de pagamento já aberta.",
                         dados: { url: sessaoAberta.url, id_pag: aberto.id_pag, id_part: Number(id_part) }
                     });
+                }
+                // Atualiza o banco com o que aconteceu no Stripe: se expirou,
+                // a inscrição é cancelada e o cliente pode se inscrever de novo
+                // (sem isso ele ficava preso nesta mensagem para sempre).
+                const atualizado = await sincronizarSessao(aberto.stripe_session_id);
+                if (atualizado?.status_pag === "pago") {
+                    return erro(400, "Esta inscrição já está paga e confirmada.");
                 }
                 return erro(409, "O prazo para pagar esta inscrição terminou. Faça uma nova inscrição.");
             }

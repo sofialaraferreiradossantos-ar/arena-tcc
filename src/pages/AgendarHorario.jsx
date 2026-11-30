@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FaUserCircle } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import styles from "../styles/agendarHorario.module.css";
 import { periodosDoDia } from "../mockup/horarios.js";
 import useHorariosOcupados from "../hooks/useHorariosOcupados.js";
@@ -26,7 +25,6 @@ const MESES = [
 
 function AgendarHorario() {
   const navigate = useNavigate();
-  const [menuAberto, setMenuAberto] = useState(false);
   const [quadra, setQuadra] = useState("");
   // id da quadra escolhida (vem do banco de dados)
   const [numeroQuadra, setNumeroQuadra] = useState("");
@@ -185,71 +183,7 @@ function AgendarHorario() {
 
   return (
     <div className={styles.mainContent}>
-      {/* HEADER */}
-      <header className={styles.topHeader}>
-        <button
-          type="button"
-          className={styles.menuButton}
-          onClick={() => setMenuAberto(true)}
-        >
-          ☰
-        </button>
-
-        <div className={styles.logoArea}>
-          <h2>
-            ARENA <span>BEACH</span>
-          </h2>
-        </div>
-
-        <div className={styles.userIcon}>
-          <FaUserCircle />
-        </div>
-      </header>
-
-      {menuAberto && (
-        <div
-          className={styles.sidebarOverlay}
-          onClick={() => setMenuAberto(false)}
-        />
-      )}
-
-      <aside className={`${styles.sidebar} ${menuAberto ? styles.open : ""}`}>
-        <button
-          type="button"
-          className={styles.closeButton}
-          onClick={() => setMenuAberto(false)}
-        >
-          ✕
-        </button>
-
-        <div className={styles.sidebarBrand}>
-          <strong>ARENA BEACH</strong>
-        </div>
-
-        <nav className={styles.sidebarNav}>
-          <Link to="/home" onClick={() => setMenuAberto(false)}>
-            Início
-          </Link>
-          <Link to="/quadra" onClick={() => setMenuAberto(false)}>
-            Quadras
-          </Link>
-          <Link to="/agendar-horario" onClick={() => setMenuAberto(false)}>
-            Agendar Horário
-          </Link>
-          <Link to="/agendamentos" onClick={() => setMenuAberto(false)}>
-            Meus Agendamentos
-          </Link>
-          <Link to="/torneios" onClick={() => setMenuAberto(false)}>
-            Torneios
-          </Link>
-        </nav>
-
-        <div className={styles.sidebarBottom}>
-          <Link to="/login" onClick={() => setMenuAberto(false)}>
-            Sair
-          </Link>
-        </div>
-      </aside>
+      {/* O menu e o cabeçalho vêm do UnifiedMenu (compartilhado) */}
 
       {/* TÍTULO */}
       <div className={styles.pageTitle}>

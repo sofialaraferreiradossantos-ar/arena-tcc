@@ -349,7 +349,7 @@ module.exports = {
             }
 
             const [pagamento] = await db.query(
-                "SELECT id_agend, status_pag, stripe_session_id, stripe_invoice_id FROM pagamentos WHERE id_pag = ?;",
+                "SELECT id_agend, id_part, status_pag, stripe_session_id, stripe_invoice_id FROM pagamentos WHERE id_pag = ?;",
                 [id]
             );
 
@@ -361,7 +361,7 @@ module.exports = {
                 });
             }
 
-            const { id_agend, status_pag, stripe_session_id, stripe_invoice_id } = pagamento[0];
+            const { id_agend, id_part, status_pag, stripe_session_id, stripe_invoice_id } = pagamento[0];
 
             // Uma fatura junta várias reservas: cancelar uma linha aqui deixaria
             // a fatura cobrando o valor cheio. Anule ou estorne pela fatura.
@@ -408,22 +408,30 @@ module.exports = {
                 [id]
             );
 
-            // Pagamento pago cancelado -> agendamento volta a aguardar pagamento
-            if (status_pag === "pago") {
+            // Pagamento pago cancelado -> a reserva (ou a inscrição no torneio)
+            // volta a aguardar pagamento
+            let mensagem = "Pagamento cancelado com sucesso.";
+            if (status_pag === "pago" && id_part) {
+                await db.query(
+                    "UPDATE participantes_equipe SET status_part = 'pendente' WHERE id_part = ? AND status_part = 'confirmado';",
+                    [id_part]
+                );
+                mensagem = `Pagamento cancelado e a inscrição ${id_part} voltou para pendente.`;
+            } else if (status_pag === "pago") {
                 await db.query(
                     "UPDATE agendamentos SET status_agend = 'pendente' WHERE id_agend = ? AND status_agend = 'confirmado';",
                     [id_agend]
                 );
+                mensagem = `Pagamento cancelado e agendamento ${id_agend} voltou para pendente.`;
             }
 
             return response.status(200).json({
                 sucesso: true,
-                mensagem: status_pag === "pago"
-                    ? `Pagamento cancelado e agendamento ${id_agend} voltou para pendente.`
-                    : "Pagamento cancelado com sucesso.",
+                mensagem,
                 dados: {
                     id_pag: Number(id),
                     id_agend,
+                    id_part,
                     status_pag: "estornado"
                 }
             });

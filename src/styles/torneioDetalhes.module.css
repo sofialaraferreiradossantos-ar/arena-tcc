@@ -192,7 +192,8 @@
 
 /* Shared card language */
 .pageWrapper {
-  padding: 56px 20px 70px;
+  /* 96px em cima: o cartão não encosta no menu fixo do topo */
+  padding: 96px 20px 70px;
 }
 
 .container {

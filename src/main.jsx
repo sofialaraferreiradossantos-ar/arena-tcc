@@ -25,6 +25,7 @@ import AdminModulo from "./pages/AdminModulo.jsx";
 import AgendarHorario from "./pages/AgendarHorario.jsx";
 import UnifiedMenu from "./components/UnifiedMenu.jsx";
 import RotaAdministrativa from "./components/RotaAdministrativa.jsx";
+import NaoEncontrada from "./pages/NaoEncontrada.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
@@ -71,6 +72,8 @@ createRoot(document.getElementById("root")).render(
           }
         />
         <Route path="/agendar-horario" element={<AgendarHorario />} />
+        {/* Qualquer outro endereço: página de "não encontrada" */}
+        <Route path="*" element={<NaoEncontrada />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>,

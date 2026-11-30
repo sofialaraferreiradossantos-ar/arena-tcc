@@ -164,6 +164,12 @@
   font-size: 14px;
 }
 
+/* Subtítulo da página: cor, tamanho e sombra vêm do padrão global
+   (index.css, regra [class*="subtitle"]) */
+.subtitle {
+  margin-top: 10px !important;
+}
+
 /* ================================
    CARD PRINCIPAL
 ================================ */

@@ -402,6 +402,18 @@ module.exports = {
                 });
             }
 
+            // Inscrição com pagamento registrado não pode sumir do banco (o
+            // pagamento aponta para ela): nesse caso o caminho é cancelar.
+            const [pagamentos] = await db.query("SELECT id_pag FROM pagamentos WHERE id_part = ? LIMIT 1;", [id]);
+
+            if (pagamentos.length > 0) {
+                return response.status(409).json({
+                    sucesso: false,
+                    mensagem: "Este participante tem pagamento registrado e não pode ser excluído. Altere o status dele para 'cancelado'.",
+                    dados: null
+                });
+            }
+
             // Executar exclusão
             await db.query("DELETE FROM participantes_equipe WHERE id_part = ?;", [id]);
 

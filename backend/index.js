@@ -70,8 +70,21 @@ app.listen(porta, () => {
   console.log(`Servidor iniciado em http://localhost:${porta}`);
 });
 
+// Pagamento abandonado (cliente fechou o Stripe sem pagar): confere no
+// Stripe e libera o horário/vaga depois que a sessão expira. Roda ao
+// iniciar e a cada 1 minuto, para funcionar mesmo sem o webhook.
+const UM_MINUTO = 60 * 1000;
+const liberarExpirados = () =>
+  StripeController.liberarPagamentosExpirados()
+    .then((total) => {
+      if (total > 0) console.log(`[stripe] ${total} pagamento(s) expirado(s) liberado(s).`);
+    })
+    .catch((error) => console.error("[stripe] Erro ao liberar pagamentos expirados:", error.message));
+setTimeout(liberarExpirados, 5000);
+setInterval(liberarExpirados, UM_MINUTO).unref();
+
 app.get("/", (request, response) => {
-  response.send("Hello Word");
+  response.json({ sucesso: true, mensagem: "API Arena Beach funcionando.", dados: null });
 });
 
 // Rota que não existe: responde em JSON, no mesmo padrão da API

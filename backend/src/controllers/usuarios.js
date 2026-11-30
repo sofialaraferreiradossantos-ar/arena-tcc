@@ -25,7 +25,7 @@ module.exports = {
                     email_usu,
                     tipo_usu,
                     status_usu,
-                    dt_cad
+                    DATE_FORMAT(dt_cad, '%Y-%m-%d') AS dt_cad
                 FROM usuarios
                 ${todos ? "" : "WHERE status_usu = 'ativo'"}
                 ORDER BY id_usu;

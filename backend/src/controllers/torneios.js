@@ -317,6 +317,10 @@ module.exports = {
 
             const { id } = request.params;
 
+            if (!validarId(id)) {
+                return response.status(400).json({ sucesso: false, mensagem: "O id do torneio deve ser numérico.", dados: null });
+            }
+
             const sql = `
                 UPDATE torneios
                 SET status_torn = 'inativo'
@@ -394,7 +398,7 @@ module.exports = {
 
             // FOR UPDATE: duas inscrições ao mesmo tempo não passam das vagas
             [[torneio]] = await conexao.query(
-                "SELECT id_torn, nome_torn, status_torn, limite_part_torn, integrantes_torn, valor_part FROM torneios WHERE id_torn = ? FOR UPDATE;",
+                "SELECT id_torn, nome_torn, status_torn, limite_part_torn, integrantes_torn, valor_part, DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn FROM torneios WHERE id_torn = ? FOR UPDATE;",
                 [id]
             );
 
@@ -406,6 +410,13 @@ module.exports = {
             if (torneio.status_torn !== "aberto") {
                 await conexao.rollback();
                 return erro(400, "As inscrições deste torneio não estão abertas.");
+            }
+
+            // Torneio que já aconteceu não aceita inscrição, mesmo que o
+            // administrador tenha esquecido de mudar o status
+            if (torneio.dt_torn < dt_part) {
+                await conexao.rollback();
+                return erro(400, "Este torneio já aconteceu. As inscrições estão encerradas.");
             }
 
             [[equipe]] = await conexao.query(
@@ -640,8 +651,11 @@ module.exports = {
     async listarParticipantesDoTorneio(request, response) {
         try {
             const { id } = request.params;
+            if (!validarId(id)) {
+                return response.status(400).json({ sucesso: false, mensagem: "O id do torneio deve ser numérico.", dados: null });
+            }
             const [torneios] = await db.query(`
-                SELECT id_torn, nome_torn, dt_torn, status_torn, limite_part_torn, integrantes_torn,
+                SELECT id_torn, nome_torn, DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn, status_torn, limite_part_torn, integrantes_torn,
                        modalidade_torn, categoria_torn, local_torn
                 FROM torneios
                 WHERE id_torn = ?;
@@ -661,7 +675,7 @@ module.exports = {
                     u.id_usu AS id_usuario,
                     u.nome_usu AS nome_usuario,
                     u.email_usu AS email_usuario,
-                    pe.dt_part AS data_participacao,
+                    DATE_FORMAT(pe.dt_part, '%Y-%m-%d') AS data_participacao,
                     pe.status_part AS status_participacao,
                     pe.telefone_part AS telefone,
                     pe.nivel_part AS nivel,

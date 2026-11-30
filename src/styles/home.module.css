@@ -742,7 +742,8 @@
 
 .sobreCard {
   max-width: 980px;
-  margin: 60px auto 0;
+  /* 96px: o cartão não encosta no menu fixo do topo */
+  margin: 96px auto 0;
   padding: 42px 50px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

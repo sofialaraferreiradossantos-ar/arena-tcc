@@ -4,14 +4,6 @@ export default function Sobre() {
   return (
     <div className={styles.container}>
       <div className={styles.app}>
-        <div className={styles.topHeader}>
-          <div className={styles.logoArea}>
-            <h2>
-              Arena <span>Beach</span>
-            </h2>
-          </div>
-        </div>
-
         <div className={`${styles.quadraCard} ${styles.sobreCard}`}>
           <header className={styles.aboutHero}>
             <span className={styles.eyebrow}>Bem-vindo</span>
@@ -29,7 +21,7 @@ export default function Sobre() {
 
             <p>
               A Arena Beach é um espaço ideal para quem ama esportes de areia.
-              Aqui você encontra quadras de beach tênis e futevôlei, além
+              Aqui você encontra quadras de Beach Tennis e Futevôlei, além
               de eventos e uma estrutura completa para aproveitar com os amigos.
             </p>
           </div>

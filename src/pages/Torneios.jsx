@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { FaBars, FaTimes, FaUserTag } from "react-icons/fa";
-
-import { Link, useLocation } from "react-router-dom";
+import { FaUserTag } from "react-icons/fa";
 
 import styles from "../styles/torneios.module.css";
-
-import logo from "../assets/logo.jpeg";
 
 import TorneioCard from "../components/torneios/TorneioCard";
 import MinhaCategoriaForm from "../components/torneios/MinhaCategoriaForm";
@@ -19,7 +15,6 @@ import {
 import { buscarTorneios, torneioCombina } from "../services/torneios.js";
 
 function Torneios() {
-  const [menuAberto, setMenuAberto] = useState(false);
   const [minhaCategoria, setMinhaCategoria] = useState(carregarMinhaCategoria);
   const [escolhendoCategoria, setEscolhendoCategoria] = useState(false);
 
@@ -45,114 +40,12 @@ function Torneios() {
     setEscolhendoCategoria(false);
   }
 
-  const location = useLocation();
-
-  const fecharMenu = () => {
-    setMenuAberto(false);
-  };
-
+  // O menu lateral e o cabeçalho vêm do UnifiedMenu (compartilhado)
   return (
     <div className={styles.pageWrapper}>
-      {/* FUNDO DO MENU */}
-
-      {menuAberto && (
-        <div className={styles.menuOverlay} onClick={fecharMenu} />
-      )}
-
-      {/* MENU LATERAL */}
-
-      <aside
-        className={`${styles.sidebarMenu} ${menuAberto ? styles.open : ""}`}
-      >
-        <button
-          className={styles.closeMenu}
-          onClick={fecharMenu}
-          aria-label="Fechar menu"
-        >
-          <FaTimes />
-        </button>
-
-        <img src={logo} alt="Arena Beach" />
-
-        <Link
-          to="/home"
-          onClick={fecharMenu}
-          className={location.pathname === "/home" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>🏠</span>
-          Início
-        </Link>
-
-        <Link
-          to="/quadra"
-          onClick={fecharMenu}
-          className={location.pathname === "/quadra" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>🎾</span>
-          Quadras
-        </Link>
-
-        <Link
-          to="/agendar-horario"
-          onClick={fecharMenu}
-          className={
-            location.pathname === "/agendar-horario" ? styles.active : ""
-          }
-        >
-          <span className={styles.menuEmoji}>🕐</span>
-          Agendar Horário
-        </Link>
-
-        <Link
-          to="/agendamentos"
-          onClick={fecharMenu}
-          className={location.pathname === "/agendamentos" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>📅</span>
-          Agendamentos
-        </Link>
-
-        <Link
-          to="/torneios"
-          onClick={fecharMenu}
-          className={location.pathname === "/torneios" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>🏆</span>
-          Torneios
-        </Link>
-
-        <Link
-          to="/pagamento"
-          onClick={fecharMenu}
-          className={location.pathname === "/pagamento" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>💳</span>
-          Pagamento
-        </Link>
-
-        <Link to="/" onClick={fecharMenu} className={styles.sair}>
-          <span className={styles.menuEmoji}>🚪</span>
-          Sair
-        </Link>
-      </aside>
-
       {/* CONTEÚDO */}
 
       <main className={styles.mainContent}>
-        {/* BOTÃO MENU */}
-
-        <FaBars
-          className={styles.menuIcon}
-          onClick={() => setMenuAberto(true)}
-        />
-
-        {/* CABEÇALHO */}
-
-        <header className={styles.topHeader}>
-          <span>
-            Torneios <strong>Disponíveis</strong>
-          </span>
-        </header>
 
         {/* CONTEÚDO PRINCIPAL */}
 

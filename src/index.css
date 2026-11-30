@@ -77,10 +77,17 @@ a,
 span {
   overflow-wrap: break-word;
 }
+/* Sem a barra lateral antiga: o conteúdo ocupa a largura toda. A margem
+   esquerda de cada página continua igual à direita (zerá-la deixava o
+   título colado na borda da tela). */
 [class*="mainContent_"] {
   width: 100% !important;
   margin-left: 0 !important;
-  padding-left: 0 !important;
+}
+
+/* Espaço abaixo do menu fixo do topo, para o título não encostar nele */
+body.has-unified-menu [class*="mainContent_"] {
+  padding-top: 64px !important;
 }
 
 @media (max-width: 900px) {
@@ -834,3 +841,83 @@ html[data-theme="light"] [class*="pageWrapper_"] > [class*="container_"] {
 }
 
 /* ==== FIM DO TEMA CLARO GERADO ==== */
+
+/* =========================================================
+   SUBTÍTULOS DAS PÁGINAS (texto logo abaixo do título, em cima
+   da foto do fundo). O cinza original sumia na foto: aqui ganham
+   cor forte, peso maior e uma sombra de contraste.
+========================================================= */
+/* Telas de torneio (lista, detalhes e inscrição) usavam Arial; o resto do
+   site usa a fonte padrão definida no #root. Todas ficam com a mesma. */
+[class*="pageWrapper_"] {
+  font-family: inherit !important;
+}
+
+/* Mesmo padrão em todas as páginas: 17px, negrito, cor forte e sombra */
+[class*="pageTitle"] p,
+[class*="listingIntro"] > p,
+[class*="paymentHeading"] > p,
+[class*="moduleHeading"] p,
+[class*="subtitle"] {
+  color: #ffffff !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  line-height: 1.5 !important;
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 12px rgba(0, 0, 0, 0.8) !important;
+}
+
+html[data-theme="light"] [class*="pageTitle"] p,
+html[data-theme="light"] [class*="listingIntro"] > p,
+html[data-theme="light"] [class*="paymentHeading"] > p,
+html[data-theme="light"] [class*="moduleHeading"] p,
+html[data-theme="light"] [class*="subtitle"] {
+  color: #0a0a0a !important;
+  text-shadow:
+    0 0 2px #ffffff,
+    0 0 8px rgba(255, 255, 255, 0.95),
+    0 0 18px rgba(255, 255, 255, 0.9) !important;
+}
+
+@media (max-width: 700px) {
+  [class*="pageTitle"] p,
+  [class*="listingIntro"] > p,
+  [class*="paymentHeading"] > p,
+  [class*="moduleHeading"] p,
+  [class*="subtitle"] {
+    font-size: 15px !important;
+  }
+}
+
+/* Chamada laranja acima do título ("ESCOLHA SEU ESPAÇO") e o contador
+   "5 resultados": o laranja claro sumia na foto do fundo. */
+[class*="listingIntro"] [class*="eyebrow"],
+[class*="moduleTopline"] > span,
+[class*="paymentHeading"] > span {
+  font-size: 13px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="light"] [class*="eyebrow"],
+html[data-theme="light"] [class*="moduleTopline"] > span,
+html[data-theme="light"] [class*="paymentHeading"] > span {
+  color: #c85a00 !important;
+  text-shadow: 0 0 2px #ffffff, 0 0 8px rgba(255, 255, 255, 0.95);
+}
+
+[class*="moduleTopline"] > span {
+  color: #ffb066 !important;
+}
+
+[class*="resultsHeader"] > span {
+  border-color: rgba(255, 136, 0, 0.55) !important;
+  background: rgba(0, 0, 0, 0.55) !important;
+  color: #ffb066 !important;
+}
+
+html[data-theme="light"] [class*="resultsHeader"] > span {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #b85200 !important;
+}

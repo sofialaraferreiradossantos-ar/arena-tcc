@@ -4,7 +4,6 @@ import { FaPlus, FaRegCalendarAlt } from "react-icons/fa";
 
 import styles from "../styles/agendamentos.module.css";
 
-import HeaderAgendamentos from "../components/agendamento/HeaderAgendamentos";
 import AgendamentoTabs from "../components/agendamento/AgendamentoTabs";
 import AgendamentoCard from "../components/agendamento/Agendamentocard";
 import AgendamentoForm from "../components/agendamento/AgendamentoForm";
@@ -108,7 +107,7 @@ function Agendamentos() {
 
   return (
     <div className={styles.mainContent}>
-      <HeaderAgendamentos />
+      {/* O menu e o cabeçalho vêm do UnifiedMenu (compartilhado) */}
 
       <main className={styles.content}>
         {/* TÍTULO */}

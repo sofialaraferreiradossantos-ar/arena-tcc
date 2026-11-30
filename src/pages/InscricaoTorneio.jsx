@@ -120,7 +120,9 @@ function InscricaoTorneio() {
               <h1>
                 Inscrição no <span>Torneio</span>
               </h1>
-              <p>{carregando ? "Carregando torneio..." : erro}</p>
+              <p className={styles.subtitle}>
+                {carregando ? "Carregando torneio..." : erro}
+              </p>
             </div>
           </div>
         </div>
@@ -201,7 +203,9 @@ function InscricaoTorneio() {
             <h1>
               Inscrição no <span>Torneio</span>
             </h1>
-            <p>Escolha a sua equipe e preencha seus dados para garantir a vaga.</p>
+            <p className={styles.subtitle}>
+              Escolha a sua equipe e preencha seus dados para garantir a vaga.
+            </p>
           </div>
         </div>
 

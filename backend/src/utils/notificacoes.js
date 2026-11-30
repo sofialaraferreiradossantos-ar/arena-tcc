@@ -56,7 +56,7 @@ async function gerarLembretesTorneio(id_usu) {
             INNER JOIN torneios t ON t.id_torn = e.id_torn
             WHERE pe.id_usu = ?
               AND pe.status_part <> 'cancelado'
-              AND t.status_torn NOT IN ('cancelado', 'encerrado', 'finalizado')
+              AND t.status_torn NOT IN ('inativo', 'encerrado')
               AND t.dt_torn BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY);
         `,
         [id_usu]
