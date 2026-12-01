@@ -137,8 +137,10 @@ function TorneioDetalhes() {
             <span>
               <strong>Vagas</strong>
 
-              {torneio.vagasTexto} · equipes de {torneio.integrantesPorEquipe}{" "}
-              {torneio.integrantesPorEquipe === 1 ? "integrante" : "integrantes"}
+              {torneio.vagasTexto} · {torneio.formato.toLowerCase()} (
+              {torneio.integrantesPorEquipe}{" "}
+              {torneio.integrantesPorEquipe === 1 ? "integrante" : "integrantes"} por
+              equipe)
             </span>
           </div>
 
@@ -166,9 +168,9 @@ function TorneioDetalhes() {
             <FaLayerGroup />
 
             <span>
-              <strong>Níveis dos jogadores</strong>
+              <strong>Nível dos jogadores</strong>
 
-              {listarComE(NIVEIS)}
+              {torneio.nivel || listarComE(NIVEIS)}
             </span>
           </div>
 
@@ -194,7 +196,7 @@ function TorneioDetalhes() {
         {/* EQUIPES */}
 
         <section className={styles.descricao}>
-          <h2>Equipes</h2>
+          <h2>Equipes ({torneio.formato.toLowerCase()})</h2>
 
           {equipes.length === 0 ? (
             <p>A organização ainda não cadastrou as equipes deste torneio.</p>
@@ -225,11 +227,15 @@ function TorneioDetalhes() {
           </Link>
         ) : (
           <span className={styles.inscrever} aria-disabled="true" style={{ opacity: 0.6, cursor: "not-allowed" }}>
-            {torneio.status !== "aberto"
-              ? "Inscrições fechadas"
-              : equipes.length === 0
+            {torneio.status === "em breve"
+              ? "Inscrições em breve"
+              : torneio.status !== "aberto"
+                ? "Inscrições encerradas"
+                : equipes.length === 0
                 ? "Equipes ainda não cadastradas"
-                : "Vagas esgotadas"}
+                : !temEquipeComVaga
+                  ? "Todas as equipes estão completas"
+                  : "Vagas do torneio esgotadas"}
           </span>
         )}
       </main>

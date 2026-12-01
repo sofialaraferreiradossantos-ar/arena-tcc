@@ -99,6 +99,7 @@ function torneioParaLinha(torneio) {
       dataBR(torneio.dt_torn),
       torneio.modalidade_torn,
       torneio.categoria_torn,
+      torneio.nivel_torn,
       torneio.local_torn,
       torneio.valor_part === null ? "Gratuito" : reais(torneio.valor_part),
     ]
@@ -107,7 +108,14 @@ function torneioParaLinha(torneio) {
     role: limite
       ? `${torneio.inscritos} de ${limite} inscritos`
       : `${torneio.inscritos} inscritos`,
-    roleDetail: [`Equipes de ${torneio.integrantes_torn}`, torneio.premiacao_torn].filter(Boolean).join(" · "),
+    roleDetail: [
+      Number(torneio.integrantes_torn) === 2
+        ? "Duplas"
+        : Number(torneio.integrantes_torn) === 4
+          ? "Quartetos"
+          : `Equipes de ${torneio.integrantes_torn}`,
+      torneio.premiacao_torn,
+    ].filter(Boolean).join(" · "),
     integrantes: Number(torneio.integrantes_torn),
     status: STATUS_TORNEIO[torneio.status_torn] || torneio.status_torn,
     statusBanco: torneio.status_torn,
@@ -158,6 +166,7 @@ const CAMPOS = {
     { name: "desc_torn", placeholder: "Descrição", required: true },
     { name: "modalidade_torn", placeholder: "Modalidade", options: ["Futevôlei", "Beach Tennis"], required: true },
     { name: "categoria_torn", placeholder: "Categoria", options: ["Feminino", "Masculino", "Misto"], required: true },
+    { name: "nivel_torn", placeholder: "Nível dos jogadores", options: ["Iniciante", "Intermediário", "Avançado"], required: true },
     { name: "local_torn", placeholder: "Local (ex.: Quadra 1)", maxLength: 20, required: true },
     { name: "integrantes_torn", placeholder: "Integrantes por equipe (ex.: 2)", type: "number", required: true },
     { name: "limite_part_torn", placeholder: "Limite de participantes", type: "number" },
@@ -258,6 +267,9 @@ function ConteudoModulo({ modulo }) {
   const [relatorio, setRelatorio] = useState(null);
   const [senhas, setSenhas] = useState({ senhaAtual: "", novaSenha: "" });
   const admin = adminLogado();
+  // Configurações: dados da conta vindos do banco (GET /auth/admin/conta)
+  const [conta, setConta] = useState(null);
+  const [dadosConta, setDadosConta] = useState({ nome_usu: "", email_usu: "" });
 
   const mensagemErro = (error) =>
     error.precisaLogin
@@ -285,6 +297,20 @@ function ConteudoModulo({ modulo }) {
     if (modulo !== "relatorios") return;
     requisicaoApi("/relatorios", { autenticado: "admin" })
       .then((resultado) => setRelatorio(resultado.dados))
+      .catch((error) => setErroBanco(mensagemErro(error)));
+  }, [modulo]);
+
+  // Configurações: carrega os dados da conta do administrador logado
+  useEffect(() => {
+    if (modulo !== "configuracoes") return;
+    requisicaoApi("/auth/admin/conta", { autenticado: "admin" })
+      .then((resultado) => {
+        setConta(resultado.dados);
+        setDadosConta({
+          nome_usu: resultado.dados.nome_usu,
+          email_usu: resultado.dados.email_usu,
+        });
+      })
       .catch((error) => setErroBanco(mensagemErro(error)));
   }, [modulo]);
 
@@ -339,7 +365,7 @@ function ConteudoModulo({ modulo }) {
       sucesso = "Torneio cadastrado com sucesso.";
       caminho = "/torneios";
       dados.status_torn = "aberto";
-      ["limite_part_torn", "valor_part", "premiacao_torn", "modalidade_torn", "categoria_torn", "local_torn"].forEach((campo) => {
+      ["limite_part_torn", "valor_part", "premiacao_torn", "modalidade_torn", "categoria_torn", "nivel_torn", "local_torn"].forEach((campo) => {
         if (dados[campo] === "" || dados[campo] === undefined) dados[campo] = null;
       });
       // Integrantes por equipe (o administrador define em cada torneio)
@@ -470,13 +496,37 @@ function ConteudoModulo({ modulo }) {
     executar(
       "senha",
       () =>
-        requisicaoApi(`/usuarios/atualiza-senha/${admin.id_usu}`, {
+        requisicaoApi(`/usuarios/atualiza-senha/${conta.id_usu}`, {
           method: "PATCH",
           body: senhas,
         }),
       "Senha alterada com sucesso.",
     );
     setSenhas({ senhaAtual: "", novaSenha: "" });
+  };
+
+  // Minha conta: altera nome e e-mail (PATCH /usuarios/:id)
+  const salvarDadosConta = async (event) => {
+    event.preventDefault();
+    const nome_usu = dadosConta.nome_usu.trim();
+    const email_usu = dadosConta.email_usu.trim().toLowerCase();
+    const ok = await executar(
+      "conta",
+      () =>
+        requisicaoApi(`/usuarios/${conta.id_usu}`, {
+          method: "PATCH",
+          body: { nome_usu, email_usu },
+          autenticado: "admin",
+        }),
+      "Dados da conta atualizados.",
+    );
+    if (!ok) return;
+    setConta((atual) => ({ ...atual, nome_usu, email_usu }));
+    // Atualiza o nome salvo no navegador ("Olá, ..." no painel)
+    localStorage.setItem(
+      "administrador",
+      JSON.stringify({ ...(admin || {}), nome_usu, email_usu }),
+    );
   };
 
   const cards = relatorio
@@ -568,16 +618,86 @@ function ConteudoModulo({ modulo }) {
 
         {modulo === "configuracoes" && (
           <section className={styles.modulePanel}>
-            <div className={styles.settingsList}>
-              <div className={styles.settingRow}>
-                <span>
-                  <strong>{admin?.nome_usu || "Administrador"}</strong>
-                  <small>{admin?.email_usu || "—"}</small>
-                </span>
-              </div>
-            </div>
+            <span className={styles.panelEyebrow}>MINHA CONTA</span>
+            <h2 className={styles.contaTitulo}>Dados da conta</h2>
 
-            {admin && Number.isInteger(Number(admin.id_usu)) ? (
+            {!conta && !erroBanco && (
+              <p className={styles.recordsEmpty}>Carregando dados da conta...</p>
+            )}
+
+            {conta && (
+              <dl className={styles.contaGrid}>
+                <div>
+                  <dt>Nome</dt>
+                  <dd>{conta.nome_usu}</dd>
+                </div>
+                <div>
+                  <dt>E-mail</dt>
+                  <dd>{conta.email_usu}</dd>
+                </div>
+                <div>
+                  <dt>Perfil</dt>
+                  <dd>Administrador</dd>
+                </div>
+                <div>
+                  <dt>Situação</dt>
+                  <dd>
+                    <span className={styles.contaStatus}>
+                      {conta.status_usu === "ativo" ? "Ativo" : conta.status_usu}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Cadastrado em</dt>
+                  <dd>{conta.emergencia ? "Conta do servidor (.env)" : dataBR(conta.dt_cad)}</dd>
+                </div>
+                <div>
+                  <dt>Código da conta</dt>
+                  <dd>{conta.emergencia ? "—" : `#${conta.id_usu}`}</dd>
+                </div>
+              </dl>
+            )}
+
+            {conta && !conta.emergencia && (
+              <>
+                <h3 className={styles.contaSubtitulo}>Editar dados</h3>
+                <form className={styles.moduleForm} onSubmit={salvarDadosConta}>
+                  <input
+                    type="text"
+                    value={dadosConta.nome_usu}
+                    onChange={(event) =>
+                      setDadosConta((atual) => ({ ...atual, nome_usu: event.target.value }))
+                    }
+                    placeholder="Nome"
+                    aria-label="Nome"
+                    maxLength={100}
+                    required
+                  />
+                  <input
+                    type="email"
+                    value={dadosConta.email_usu}
+                    onChange={(event) =>
+                      setDadosConta((atual) => ({ ...atual, email_usu: event.target.value }))
+                    }
+                    placeholder="E-mail"
+                    aria-label="E-mail"
+                    maxLength={100}
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className={styles.moduleButton}
+                    disabled={salvandoId === "conta"}
+                  >
+                    {salvandoId === "conta" ? "Salvando..." : "Salvar dados"}
+                  </button>
+                </form>
+
+                <h3 className={styles.contaSubtitulo}>Trocar senha</h3>
+              </>
+            )}
+
+            {conta && !conta.emergencia ? (
               <form className={styles.moduleForm} onSubmit={trocarSenha}>
                 <input
                   type="password"
@@ -607,12 +727,13 @@ function ConteudoModulo({ modulo }) {
                   {salvandoId === "senha" ? "Salvando..." : "Trocar senha"}
                 </button>
               </form>
-            ) : (
+            ) : conta?.emergencia ? (
               <p className={styles.recordsEmpty}>
                 Esta é a conta de acesso de emergência, definida no arquivo
-                .env do servidor. A senha dela é alterada nesse arquivo.
+                .env do servidor. O nome, o e-mail e a senha dela são alterados
+                nesse arquivo.
               </p>
-            )}
+            ) : null}
             {erroBanco && (
               <p className={styles.errorMessage} role="alert">
                 {erroBanco}

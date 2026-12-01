@@ -170,6 +170,19 @@
   margin-top: 10px !important;
 }
 
+/* Dica embaixo do campo de equipe */
+.dica {
+  display: block;
+  margin-top: 6px;
+  color: #b5b5b5;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+:global(html[data-theme="light"]) .dica {
+  color: #555555;
+}
+
 /* ================================
    CARD PRINCIPAL
 ================================ */

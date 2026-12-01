@@ -781,6 +781,82 @@
   font-size: 14px;
 }
 
+/* Botão "Ver todos os torneios" / "Só a minha categoria" */
+.categoriaSecondaryButton {
+  min-height: 46px;
+  padding: 11px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 9px;
+  background: rgba(17, 17, 17, 0.78);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: 0.2s ease;
+}
+
+.categoriaSecondaryButton:hover {
+  border-color: #ff8800;
+  color: #ff9a2e;
+}
+
+.categoriaSecondaryButton:focus-visible,
+.categoriaPrimaryButton:focus-visible {
+  outline: 3px solid rgba(255, 136, 0, 0.45);
+  outline-offset: 2px;
+}
+
+/* Filtro ativo: etiquetas com a categoria escolhida e a contagem */
+.filtroAtivo {
+  margin: -16px 0 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filtroRotulo {
+  margin-right: 2px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.filtroChip {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 136, 0, 0.6);
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.78);
+  color: #ffb066;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filtroContagem {
+  margin-left: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.78);
+  color: #e5e5e5;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .categoriaSecondaryButton {
+    justify-content: center;
+  }
+
+  .filtroAtivo {
+    margin-top: -6px;
+  }
+}
+
 .verTodos {
   padding: 0;
   border: 0;
@@ -1192,3 +1268,32 @@
 }
 
 /* ==== FIM DO TEMA CLARO GERADO ==== */
+
+/* Tema claro da barra do filtro (fora do bloco gerado, para o script
+   gerar-tema-claro.mjs não apagar) */
+:global(html[data-theme="light"]) .categoriaSecondaryButton {
+  border-color: #d5dde6;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111;
+}
+
+:global(html[data-theme="light"]) .categoriaSecondaryButton:hover {
+  border-color: #ff8800;
+  color: #c85a00;
+}
+
+:global(html[data-theme="light"]) .filtroRotulo {
+  color: #0a0a0a;
+  text-shadow: 0 0 2px #fff, 0 0 8px rgba(255, 255, 255, 0.95);
+}
+
+:global(html[data-theme="light"]) .filtroChip {
+  border-color: rgba(200, 90, 0, 0.45);
+  background: rgba(255, 255, 255, 0.92);
+  color: #b85200;
+}
+
+:global(html[data-theme="light"]) .filtroContagem {
+  background: rgba(255, 255, 255, 0.92);
+  color: #333;
+}

@@ -32,8 +32,9 @@ function usuarioLogado() {
 function InscricaoTorneio() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [menuAberto, setMenuAberto] = useState(false);
   const usuario = usuarioLogado();
+  // Administrador logado não se inscreve: precisa de uma conta de cliente
+  const ehAdmin = !usuario && Boolean(localStorage.getItem("token_admin"));
 
   // Torneio do banco de dados (GET /torneios)
   const [torneio, setTorneio] = useState(null);
@@ -43,17 +44,6 @@ function InscricaoTorneio() {
   const [enviando, setEnviando] = useState(false);
   // Equipes cadastradas pelo administrador
   const [equipes, setEquipes] = useState([]);
-
-  useEffect(() => {
-    Promise.all([buscarTorneio(id), buscarEquipes(id)])
-      .then(([encontrado, lista]) => {
-        if (!encontrado) setErro("Torneio não encontrado.");
-        setTorneio(encontrado);
-        setEquipes(lista);
-      })
-      .catch((error) => setErro(error.message))
-      .finally(() => setCarregando(false));
-  }, [id]);
 
   // Nível e categoria já vêm de "Minha categoria", se houver
   const [form, setForm] = useState(() => {
@@ -65,6 +55,21 @@ function InscricaoTorneio() {
       categoria: minhaCategoria?.categoria ?? "",
     };
   });
+
+  useEffect(() => {
+    Promise.all([buscarTorneio(id), buscarEquipes(id)])
+      .then(([encontrado, lista]) => {
+        if (!encontrado) setErro("Torneio não encontrado.");
+        setTorneio(encontrado);
+        setEquipes(lista);
+        // O torneio é para um nível só: a inscrição já vem com ele
+        if (encontrado?.nivel) {
+          setForm((atual) => ({ ...atual, nivel: encontrado.nivel }));
+        }
+      })
+      .catch((error) => setErro(error.message))
+      .finally(() => setCarregando(false));
+  }, [id]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -81,7 +86,6 @@ function InscricaoTorneio() {
       setErro("Escolha a equipe e preencha o telefone, o nível e a categoria.");
       return;
     }
-
     const digitos = form.telefone.replace(/\D/g, "");
     if (digitos.length < 10 || digitos.length > 11) {
       setErro("Informe o telefone com DDD, por exemplo (14) 99999-0000.");
@@ -130,72 +134,14 @@ function InscricaoTorneio() {
     );
   }
 
-  const temVaga = torneio.aceitaInscricao && equipes.some((equipe) => equipe.vagas > 0);
+  // O cliente escolhe uma das equipes cadastradas pelo administrador que
+  // ainda têm vaga
+  const temVaga =
+    torneio.aceitaInscricao && equipes.some((equipe) => equipe.vagas > 0);
 
+  // O menu e o cabeçalho vêm do UnifiedMenu (compartilhado)
   return (
     <div className={styles.pageWrapper}>
-      {/* BOTÃO DE MENU */}
-      <button
-        type="button"
-        className={styles.menuIcon}
-        onClick={() => setMenuAberto(true)}
-      >
-        ☰
-      </button>
-
-      {/* OVERLAY + SIDEBAR */}
-      {menuAberto && (
-        <div
-          className={styles.menuOverlay}
-          onClick={() => setMenuAberto(false)}
-        />
-      )}
-
-      <aside
-        className={`${styles.sidebarMenu} ${menuAberto ? styles.open : ""}`}
-      >
-        <button
-          type="button"
-          className={styles.closeMenu}
-          onClick={() => setMenuAberto(false)}
-        >
-          ✕
-        </button>
-
-        <img src="/logo-arena-beach.png" alt="Arena Beach" />
-
-        <Link to="/home" onClick={() => setMenuAberto(false)}>
-          🏠 Início
-        </Link>
-        <Link to="/quadra" onClick={() => setMenuAberto(false)}>
-          🎾 Quadras
-        </Link>
-        <Link to="/agendar-horario" onClick={() => setMenuAberto(false)}>
-          🕐 Agendar Horário
-        </Link>
-        <Link to="/agendamentos" onClick={() => setMenuAberto(false)}>
-          📅 Agendamentos
-        </Link>
-        <Link
-          to="/torneios"
-          className={styles.active}
-          onClick={() => setMenuAberto(false)}
-        >
-          🏆 Torneios
-        </Link>
-        <Link to="/pagamento" onClick={() => setMenuAberto(false)}>
-          💳 Pagamento
-        </Link>
-
-        <Link
-          to="/login"
-          className={styles.sair}
-          onClick={() => setMenuAberto(false)}
-        >
-          🚪 Sair
-        </Link>
-      </aside>
-
       {/* CONTEÚDO PRINCIPAL */}
       <div className={styles.mainContent}>
         <div className={styles.header}>
@@ -249,7 +195,9 @@ function InscricaoTorneio() {
                 </span>
                 <div>
                   <small>Vagas</small>
-                  <strong>{torneio.vagasTexto}</strong>
+                  <strong>
+                    {torneio.vagasTexto} · {torneio.formato}
+                  </strong>
                 </div>
               </div>
             </div>
@@ -261,12 +209,17 @@ function InscricaoTorneio() {
             <p>
               {usuario
                 ? `Inscrição em nome de ${usuario.nome_usu} (${usuario.email_usu}).`
-                : "Entre na sua conta para se inscrever."}
+                : ehAdmin
+                  ? "Você está logado como administrador. Para se inscrever, saia e entre com uma conta de cliente."
+                  : "Entre na sua conta para se inscrever."}
             </p>
 
             {precisaLogin ? (
-              <Link to="/login" className={styles.confirmarButton}>
-                Entrar na minha conta
+              <Link
+                to={ehAdmin ? "/logout" : "/login"}
+                className={styles.confirmarButton}
+              >
+                {ehAdmin ? "Sair da conta de administrador" : "Entrar na minha conta"}
               </Link>
             ) : !temVaga ? (
               <p role="alert">
@@ -274,7 +227,9 @@ function InscricaoTorneio() {
                   ? "As inscrições deste torneio não estão abertas."
                   : equipes.length === 0
                     ? "A organização ainda não cadastrou as equipes deste torneio."
-                    : "Não há mais vagas neste torneio."}
+                    : torneio.limite === null || torneio.inscritos < torneio.limite
+                      ? "Todas as equipes cadastradas estão completas. Aguarde a organização abrir novas equipes."
+                      : "Não há mais vagas neste torneio."}
               </p>
             ) : (
               <>
@@ -301,6 +256,9 @@ function InscricaoTorneio() {
                         </option>
                       ))}
                     </select>
+                    <small className={styles.dica}>
+                      {`Equipes de ${torneio.integrantesPorEquipe} (${torneio.formato.toLowerCase()}) cadastradas pela organização. As completas aparecem desativadas.`}
+                    </small>
                   </div>
 
                   <div
@@ -328,7 +286,7 @@ function InscricaoTorneio() {
                       onChange={handleChange}
                     >
                       <option value="">Selecione seu nível</option>
-                      {NIVEIS.map((nivel) => (
+                      {(torneio.nivel ? [torneio.nivel] : NIVEIS).map((nivel) => (
                         <option key={nivel} value={nivel}>
                           {nivel}
                         </option>

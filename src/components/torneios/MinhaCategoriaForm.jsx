@@ -4,12 +4,13 @@ import { FaTimes } from "react-icons/fa";
 import styles from "../../styles/torneios.module.css";
 import {
   CATEGORIAS_CLIENTE,
-  GENEROS,
   NIVEIS,
+  TIPOS_TORNEIO,
 } from "../../mockup/torneios.js";
 
+// "genero" guarda o tipo de torneio escolhido (Feminino, Masculino ou Misto)
 const GRUPOS = [
-  { campo: "genero", titulo: "Gênero", opcoes: GENEROS },
+  { campo: "genero", titulo: "Tipo de torneio", opcoes: TIPOS_TORNEIO },
   { campo: "nivel", titulo: "Nível", opcoes: NIVEIS },
   {
     campo: "categoria",
@@ -63,9 +64,9 @@ function MinhaCategoriaForm({ atual, onSalvar, onLimpar, onFechar }) {
         </div>
 
         <p className={styles.modalDica}>
-          Vamos mostrar os torneios do seu gênero e os mistos, e preencher sua
-          inscrição automaticamente. Categoria A é a mais forte e D a mais
-          iniciante.
+          Vamos mostrar só os torneios do tipo e do nível que você escolher, e
+          preencher sua inscrição automaticamente. Categoria A é a mais forte
+          e D a mais iniciante.
         </p>
 
         {GRUPOS.map(({ campo, titulo, opcoes, rotulo }) => (

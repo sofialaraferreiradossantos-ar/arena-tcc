@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import styles from "../../styles/torneios.module.css";
 
-function TorneioCard({ id, nome, status, modalidade, categoria, data, local, vagas, imagem }) {
+function TorneioCard({ id, nome, status, modalidade, categoria, nivel, formato, data, local, vagas, imagem }) {
   return (
     <article className={styles.card}>
       {/* INFORMAÇÕES */}
@@ -17,7 +17,7 @@ function TorneioCard({ id, nome, status, modalidade, categoria, data, local, vag
 
           <div>
             <span className={styles.cardLabel}>
-              {["TORNEIO", modalidade, categoria, status]
+              {["TORNEIO", modalidade, categoria, nivel, status]
                 .filter(Boolean)
                 .join(" · ")
                 .toUpperCase()}
@@ -65,7 +65,10 @@ function TorneioCard({ id, nome, status, modalidade, categoria, data, local, vag
           <div>
             <span>Vagas</span>
 
-            <strong>{vagas}</strong>
+            <strong>
+              {vagas}
+              {formato ? ` · ${formato}` : ""}
+            </strong>
           </div>
         </div>
 

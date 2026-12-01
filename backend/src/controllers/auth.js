@@ -383,6 +383,60 @@ module.exports = {
     }
   },
 
+  // =====================================================
+  // MINHA CONTA (administrador logado) - GET /auth/admin/conta
+  // Dados da conta para a tela de Configurações do painel.
+  // =====================================================
+  async contaAdmin(request, response) {
+    const { id_usu, nome_usu, email_usu } = request.usuario;
+
+    // Conta de emergência definida no .env: não está na tabela usuarios
+    if (id_usu === "admin-env") {
+      return response.status(200).json({
+        sucesso: true,
+        mensagem: "Dados da conta.",
+        dados: {
+          id_usu: null,
+          nome_usu,
+          email_usu,
+          tipo_usu: "admin",
+          status_usu: "ativo",
+          dt_cad: null,
+          emergencia: true,
+        },
+      });
+    }
+
+    try {
+      const [[conta]] = await db.query(
+        `SELECT id_usu, nome_usu, email_usu, tipo_usu, status_usu,
+                DATE_FORMAT(dt_cad, '%Y-%m-%d') AS dt_cad
+         FROM usuarios WHERE id_usu = ?;`,
+        [id_usu],
+      );
+
+      if (!conta) {
+        return response.status(404).json({
+          sucesso: false,
+          mensagem: "Conta não encontrada.",
+          dados: null,
+        });
+      }
+
+      return response.status(200).json({
+        sucesso: true,
+        mensagem: "Dados da conta.",
+        dados: { ...conta, emergencia: false },
+      });
+    } catch (error) {
+      return response.status(500).json({
+        sucesso: false,
+        mensagem: "Erro na requisição.",
+        dados: error.message,
+      });
+    }
+  },
+
   logout(request, response) {
     const token = obterToken(request);
 

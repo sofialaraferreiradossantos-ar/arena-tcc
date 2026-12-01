@@ -60,13 +60,14 @@ INSERT INTO pagamentos (id_agend, valor_pag, forma_pag, status_pag) VALUES
 -- TORNEIOS
 -- modalidade_torn: 'Futevôlei' ou 'Beach Tennis'
 -- categoria_torn: 'Feminino', 'Masculino' ou 'Misto'
+-- nivel_torn: 'Iniciante', 'Intermediário' ou 'Avançado'
 -- integrantes_torn: integrantes por equipe (2 = duplas)
 -- --------------------------------------------------
 INSERT INTO torneios
-    (nome_torn, dt_torn, desc_torn, status_torn, limite_part_torn, integrantes_torn, premiacao_torn, dt_cad, valor_part, modalidade_torn, categoria_torn, local_torn)
+    (nome_torn, dt_torn, desc_torn, status_torn, limite_part_torn, integrantes_torn, premiacao_torn, dt_cad, valor_part, modalidade_torn, categoria_torn, nivel_torn, local_torn)
 VALUES
-('Copa Arena Beach 2026', '2026-12-12', 'Torneio aberto de futevôlei, categoria amador', 'aberto',   16, 2, 'Troféu + R$ 1.000,00',   '2026-08-01', 50.00, 'Futevôlei',    'Misto', 'Quadra 1'),
-('Beach Tennis Open',     '2026-12-19', 'Torneio de beach tennis em duplas mistas',     'em breve', 8,  2, 'Troféu + kit esportivo', '2026-08-10', 40.00, 'Beach Tennis', 'Misto', 'Quadra 2');
+('Copa Arena Beach 2026', '2026-12-12', 'Torneio aberto de futevôlei, categoria amador', 'aberto',   16, 2, 'Troféu + R$ 1.000,00',   '2026-08-01', 50.00, 'Futevôlei',    'Misto', 'Intermediário', 'Quadra 1'),
+('Beach Tennis Open',     '2026-12-19', 'Torneio de beach tennis em duplas mistas',     'em breve', 8,  2, 'Troféu + kit esportivo', '2026-08-10', 40.00, 'Beach Tennis', 'Misto', 'Intermediário', 'Quadra 2');
 
 -- --------------------------------------------------
 -- EQUIPES_TORNEIO

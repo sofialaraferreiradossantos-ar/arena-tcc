@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { FaUserTag } from "react-icons/fa";
+import { FaFilter, FaListUl, FaUserTag } from "react-icons/fa";
 
 import styles from "../styles/torneios.module.css";
 
@@ -17,6 +17,8 @@ import { buscarTorneios, torneioCombina } from "../services/torneios.js";
 function Torneios() {
   const [minhaCategoria, setMinhaCategoria] = useState(carregarMinhaCategoria);
   const [escolhendoCategoria, setEscolhendoCategoria] = useState(false);
+  // "Ver todos os torneios" mostra a lista inteira sem apagar a categoria salva
+  const [verTodos, setVerTodos] = useState(false);
 
   // Torneios do banco de dados (GET /torneios)
   const [todosTorneios, setTodosTorneios] = useState([]);
@@ -30,14 +32,16 @@ function Torneios() {
       .finally(() => setCarregando(false));
   }, []);
 
-  const torneios = todosTorneios.filter((torneio) =>
-    torneioCombina(torneio, minhaCategoria),
-  );
+  const torneios = verTodos
+    ? todosTorneios
+    : todosTorneios.filter((torneio) => torneioCombina(torneio, minhaCategoria));
 
   function atualizarMinhaCategoria(novaCategoria) {
     salvarMinhaCategoria(novaCategoria);
     setMinhaCategoria(novaCategoria);
     setEscolhendoCategoria(false);
+    // Categoria nova (ou limpa): volta a mostrar só o que combina com ela
+    setVerTodos(false);
   }
 
   // O menu lateral e o cabeçalho vêm do UnifiedMenu (compartilhado)
@@ -76,24 +80,40 @@ function Torneios() {
               </span>
             </button>
 
+            {/* Alterna entre a categoria escolhida e todos os torneios,
+                sem apagar a escolha salva */}
             {minhaCategoria && (
-              <p className={styles.categoriaResumo}>
-                <strong>
-                  {minhaCategoria.genero} · {minhaCategoria.nivel} · Categoria{" "}
-                  {minhaCategoria.categoria}
-                </strong>{" "}
-                — mostrando {torneios.length} de {todosTorneios.length} torneios
-                (do seu gênero e mistos).{" "}
-                <button
-                  type="button"
-                  className={styles.verTodos}
-                  onClick={() => atualizarMinhaCategoria(null)}
-                >
-                  Ver todos
-                </button>
-              </p>
+              <button
+                type="button"
+                className={styles.categoriaSecondaryButton}
+                onClick={() => setVerTodos((atual) => !atual)}
+                aria-pressed={verTodos}
+              >
+                {verTodos ? <FaFilter /> : <FaListUl />}
+                <span>
+                  {verTodos ? "Só a minha categoria" : "Ver todos os torneios"}
+                </span>
+              </button>
             )}
           </div>
+
+          {minhaCategoria && (
+            <div className={styles.filtroAtivo} role="status">
+              <span className={styles.filtroRotulo}>
+                {verTodos ? "Sua categoria:" : "Filtrando por:"}
+              </span>
+              <span className={styles.filtroChip}>{minhaCategoria.genero}</span>
+              <span className={styles.filtroChip}>{minhaCategoria.nivel}</span>
+              <span className={styles.filtroChip}>
+                Categoria {minhaCategoria.categoria}
+              </span>
+              <span className={styles.filtroContagem}>
+                {verTodos
+                  ? `Mostrando todos os ${todosTorneios.length} torneios`
+                  : `${torneios.length} de ${todosTorneios.length} torneios`}
+              </span>
+            </div>
+          )}
 
           {carregando && <p className={styles.subtitle}>Carregando torneios...</p>}
 
@@ -104,7 +124,11 @@ function Torneios() {
           )}
 
           {!carregando && !erro && torneios.length === 0 && (
-            <p className={styles.subtitle}>Nenhum torneio disponível no momento.</p>
+            <p className={styles.subtitle}>
+              {minhaCategoria
+                ? `Nenhum torneio ${minhaCategoria.genero.toLowerCase()} de nível ${minhaCategoria.nivel.toLowerCase()} no momento. Altere sua categoria ou clique em "Ver todos os torneios".`
+                : "Nenhum torneio disponível no momento."}
+            </p>
           )}
 
           {/* CARDS */}
@@ -118,6 +142,8 @@ function Torneios() {
                 status={torneio.statusTexto}
                 modalidade={torneio.modalidade}
                 categoria={torneio.categoria}
+                nivel={torneio.nivel}
+                formato={torneio.formato}
                 data={torneio.data}
                 local={torneio.local}
                 vagas={torneio.vagasTexto}

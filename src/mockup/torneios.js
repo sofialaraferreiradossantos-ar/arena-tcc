@@ -9,10 +9,12 @@ import quadraBeachTennis from "./imagens/quadraBeachTennis.jpg";
 // dele na inscrição (categoria A = mais forte, D = mais iniciante).
 export const NIVEIS = ["Iniciante", "Intermediário", "Avançado"];
 export const CATEGORIAS_CLIENTE = ["A", "B", "C", "D"];
-export const GENEROS = ["Feminino", "Masculino"];
+// Tipo de torneio que o cliente quer ver (campo categoria_torn)
+export const TIPOS_TORNEIO = ["Feminino", "Masculino", "Misto"];
 
-// "Minha categoria" do cliente (gênero, nível e categoria), salva no
-// navegador para filtrar os torneios e preencher a inscrição.
+// "Minha categoria" do cliente (tipo de torneio, nível e categoria), salva
+// no navegador para filtrar os torneios e preencher a inscrição.
+// O filtro em si fica em services/torneios.js (torneioCombina).
 const MINHA_CATEGORIA_KEY = "arena-minha-categoria";
 
 export function carregarMinhaCategoria() {
@@ -33,14 +35,6 @@ export function salvarMinhaCategoria(minhaCategoria) {
   } catch {
     // Sem acesso ao armazenamento: a escolha vale só nesta visita.
   }
-}
-
-// Torneios femininos/masculinos para o gênero escolhido, mais os mistos.
-export function torneioCombina(torneio, minhaCategoria) {
-  if (!minhaCategoria?.genero) return true;
-  return (
-    torneio.categoria === "Misto" || torneio.categoria === minhaCategoria.genero
-  );
 }
 
 export const torneiosMckp = [
