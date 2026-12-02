@@ -35,7 +35,10 @@ export function torneioCombina(torneio, minhaCategoria) {
   if (!minhaCategoria) return true;
   const categoriaOk =
     !minhaCategoria.genero || torneio.categoria === minhaCategoria.genero;
-  const nivelOk = !minhaCategoria.nivel || torneio.nivel === minhaCategoria.nivel;
+  // Torneio sem nível (backend antigo, ainda sem a coluna nivel_torn): não
+  // some da lista por causa disso
+  const nivelOk =
+    !minhaCategoria.nivel || !torneio.nivel || torneio.nivel === minhaCategoria.nivel;
   return categoriaOk && nivelOk;
 }
 

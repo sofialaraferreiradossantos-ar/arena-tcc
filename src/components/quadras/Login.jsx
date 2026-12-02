@@ -70,7 +70,7 @@ export default function Login() {
             <input
               name="email"
               type="email"
-              placeholder="voce@email.com"
+              placeholder="Seu e-mail"
               autoComplete="email"
               required
             />

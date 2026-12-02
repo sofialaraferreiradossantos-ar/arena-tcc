@@ -110,7 +110,7 @@ export default function AdminCadastro() {
             <input
               name="email"
               type="email"
-              placeholder="admin@arena-beach.com"
+              placeholder="Seu e-mail"
               autoComplete="email"
               maxLength={100}
               required

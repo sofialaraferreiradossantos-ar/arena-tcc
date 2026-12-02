@@ -273,7 +273,7 @@ function ConteudoModulo({ modulo }) {
 
   const mensagemErro = (error) =>
     error.precisaLogin
-      ? "Sua sessão expirou. Saia e entre novamente no painel."
+      ? "Sua sessão terminou. Saia e entre novamente no painel."
       : error.message;
 
   // Busca os registros do módulo no back-end
