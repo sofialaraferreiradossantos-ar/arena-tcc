@@ -267,6 +267,18 @@ module.exports = {
                 return responderErro(request, response, 400, erro);
             }
 
+            // Mesmo nome de outra quadra: recusa, como no cadastro
+            if (dados.nome_qd !== undefined) {
+                dados.nome_qd = texto(dados.nome_qd);
+                const [nomeExiste] = await db.query(
+                    "SELECT id_qd FROM quadras WHERE nome_qd = ? AND id_qd <> ?;",
+                    [dados.nome_qd, id]
+                );
+                if (nomeExiste.length > 0) {
+                    return responderErro(request, response, 409, "Já existe outra quadra com esse nome.");
+                }
+            }
+
             if (dados.valor_qd !== undefined) dados.valor_qd = Number.parseFloat(dados.valor_qd);
             if (dados.destaque_qd !== undefined) dados.destaque_qd = paraBooleano(dados.destaque_qd);
 

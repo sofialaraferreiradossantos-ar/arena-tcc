@@ -535,7 +535,11 @@
 .searchBar:focus-within {
   border-color: #ff8800;
   background: #151515;
-  box-shadow: 0 0 12px rgba(255, 136, 0, 0.12);
+}
+
+/* Sem brilho no campo: anula o box-shadow global de input:focus (index.css) */
+.searchBar input:focus {
+  box-shadow: none;
 }
 
 .searchBar input {
@@ -3536,7 +3540,10 @@
 :global(html[data-theme="light"]) .searchBar:focus-within {
   border-color: #ff8800;
   background: #f4f6f9;
-  box-shadow: 0 0 12px rgba(255, 136, 0, 0.12);
+}
+
+:global(html[data-theme="light"]) .searchBar input:focus {
+  box-shadow: none;
 }
 
 :global(html[data-theme="light"]) .searchBar input {

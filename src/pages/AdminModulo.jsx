@@ -73,6 +73,9 @@ function quadraParaLinha(quadra) {
     role: reais(quadra.valor),
     status: quadra.disponivel ? "Disponível" : "Indisponível",
     disponivel: quadra.disponivel,
+    // Usados para preencher o formulário "Alterar informações"
+    descricao: quadra.descricao,
+    valor: Number(quadra.valor),
   };
 }
 
@@ -254,6 +257,9 @@ function ConteudoModulo({ modulo }) {
   // Torneios: inscritos do torneio aberto na lista
   const [inscritosDe, setInscritosDe] = useState(null);
   const [equipes, setEquipes] = useState([]);
+  // Quadras: quadra com o formulário "Alterar informações" aberto
+  const [editandoId, setEditandoId] = useState(null);
+  const [edicao, setEdicao] = useState({});
   // Relatórios e Minha conta
   const [relatorio, setRelatorio] = useState(null);
   const [senhas, setSenhas] = useState({ senhaAtual: "", novaSenha: "" });
@@ -464,6 +470,97 @@ function ConteudoModulo({ modulo }) {
     );
   };
 
+  // Quadras: abre (ou fecha) o formulário de edição já preenchido
+  const abrirEdicao = (row) => {
+    if (editandoId === row.id) {
+      setEditandoId(null);
+      return;
+    }
+    setEdicao({
+      nome_qd: row.name,
+      tipo_qd: row.detail,
+      desc_qd: row.descricao,
+      valor_qd: row.valor,
+    });
+    setEditandoId(row.id);
+    setNotice("");
+    setErroBanco("");
+  };
+
+  // Quadras: salva as alterações (PATCH /quadras/:id, com foto opcional)
+  const salvarEdicao = async (event) => {
+    event.preventDefault();
+    const envio = new FormData();
+    Object.entries(edicao).forEach(([campo, valor]) => {
+      if (valor !== undefined && valor !== "" && valor !== null) envio.append(campo, valor);
+    });
+    const deuCerto = await executar(
+      `q${editandoId}`,
+      () =>
+        requisicaoApi(`/quadras/${editandoId}`, {
+          method: "PATCH",
+          body: envio,
+          autenticado: "admin",
+        }),
+      `${edicao.nome_qd} atualizada com sucesso.`,
+    );
+    if (deuCerto) setEditandoId(null);
+  };
+
+  // Um campo de formulário (texto, número, lista ou foto), usado tanto no
+  // "Adicionar" quanto no "Alterar informações"
+  const renderCampo = (campo, valores, setValores) =>
+    campo.options ? (
+      <select
+        key={campo.name}
+        value={valores[campo.name] ?? ""}
+        onChange={(event) =>
+          setValores((atual) => ({ ...atual, [campo.name]: event.target.value }))
+        }
+        aria-label={campo.placeholder}
+        required={campo.required}
+        style={{ minWidth: "200px" }}
+      >
+        <option value="">{campo.placeholder}</option>
+        {campo.options.map((opcao) => (
+          <option key={opcao} value={opcao}>
+            {opcao}
+          </option>
+        ))}
+      </select>
+    ) : campo.type === "file" ? (
+      // Arquivo não pode ser input controlado: guarda o File escolhido
+      <label
+        key={campo.name}
+        style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: "200px", fontSize: "12px" }}
+      >
+        {campo.placeholder}
+        <input
+          type="file"
+          accept="image/png, image/jpeg, image/gif"
+          onChange={(event) =>
+            setValores((atual) => ({ ...atual, [campo.name]: event.target.files[0] }))
+          }
+        />
+      </label>
+    ) : (
+      <input
+        key={campo.name}
+        maxLength={campo.maxLength}
+        required={campo.required}
+        type={campo.type || "text"}
+        step={campo.type === "number" ? "any" : undefined}
+        min={campo.type === "number" ? "0" : undefined}
+        value={valores[campo.name] ?? ""}
+        onChange={(event) =>
+          setValores((atual) => ({ ...atual, [campo.name]: event.target.value }))
+        }
+        placeholder={campo.placeholder}
+        aria-label={campo.placeholder}
+        style={{ minWidth: "200px" }}
+      />
+    );
+
   // Minha conta: troca a senha do administrador (PATCH /usuarios/atualiza-senha/:id)
   const trocarSenha = (event) => {
     event.preventDefault();
@@ -651,65 +748,7 @@ function ConteudoModulo({ modulo }) {
                 onSubmit={handleAdd}
               >
                 {(CAMPOS[modulo] || []).map((campo) =>
-                  campo.options ? (
-                    <select
-                      key={campo.name}
-                      value={formDados[campo.name] ?? ""}
-                      onChange={(event) =>
-                        setFormDados((atual) => ({
-                          ...atual,
-                          [campo.name]: event.target.value,
-                        }))
-                      }
-                      aria-label={campo.placeholder}
-                      required={campo.required}
-                      style={{ minWidth: "200px" }}
-                    >
-                      <option value="">{campo.placeholder}</option>
-                      {campo.options.map((opcao) => (
-                        <option key={opcao} value={opcao}>
-                          {opcao}
-                        </option>
-                      ))}
-                    </select>
-                  ) : campo.type === "file" ? (
-                    // Arquivo não pode ser input controlado: guarda o File escolhido
-                    <label
-                      key={campo.name}
-                      style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: "200px", fontSize: "12px" }}
-                    >
-                      {campo.placeholder}
-                      <input
-                        type="file"
-                        accept="image/png, image/jpeg, image/gif"
-                        onChange={(event) =>
-                          setFormDados((atual) => ({
-                            ...atual,
-                            [campo.name]: event.target.files[0],
-                          }))
-                        }
-                      />
-                    </label>
-                  ) : (
-                  <input
-                    key={campo.name}
-                    maxLength={campo.maxLength}
-                    required={campo.required}
-                    type={campo.type || "text"}
-                    step={campo.type === "number" ? "any" : undefined}
-                    min={campo.type === "number" ? "0" : undefined}
-                    value={formDados[campo.name] ?? ""}
-                    onChange={(event) =>
-                      setFormDados((atual) => ({
-                        ...atual,
-                        [campo.name]: event.target.value,
-                      }))
-                    }
-                    placeholder={campo.placeholder}
-                    aria-label={campo.placeholder}
-                    style={{ minWidth: "200px" }}
-                  />
-                  ),
+                  renderCampo(campo, formDados, setFormDados),
                 )}
                 <button
                   type="submit"
@@ -803,20 +842,54 @@ function ConteudoModulo({ modulo }) {
                       </span>
                     )}
                     {fonte === "quadras" && (
-                      <button
-                        type="button"
-                        className={styles.rowButton}
-                        onClick={() => alterarDisponibilidade(row)}
-                        disabled={salvandoId === row.id}
-                      >
-                        {salvandoId === row.id
-                          ? "Salvando..."
-                          : row.disponivel
-                            ? "Deixar indisponível"
-                            : "Deixar disponível"}
-                      </button>
+                      <span style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className={styles.rowButton}
+                          onClick={() => abrirEdicao(row)}
+                        >
+                          {editandoId === row.id ? "Cancelar edição" : "Alterar informações"}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.rowButton}
+                          onClick={() => alterarDisponibilidade(row)}
+                          disabled={salvandoId === row.id}
+                        >
+                          {salvandoId === row.id
+                            ? "Salvando..."
+                            : row.disponivel
+                              ? "Deixar indisponível"
+                              : "Deixar disponível"}
+                        </button>
+                      </span>
                     )}
                   </article>
+
+                  {fonte === "quadras" && editandoId === row.id && (
+                    <form
+                      className={styles.moduleForm}
+                      style={{ flexWrap: "wrap", paddingLeft: "18px" }}
+                      onSubmit={salvarEdicao}
+                    >
+                      {CAMPOS.quadras.map((campo) =>
+                        renderCampo(
+                          campo.type === "file"
+                            ? { ...campo, placeholder: "Trocar foto (opcional)" }
+                            : campo,
+                          edicao,
+                          setEdicao,
+                        ),
+                      )}
+                      <button
+                        type="submit"
+                        className={styles.moduleButton}
+                        disabled={salvandoId === `q${row.id}`}
+                      >
+                        {salvandoId === `q${row.id}` ? "Salvando..." : "Salvar alterações"}
+                      </button>
+                    </form>
+                  )}
 
                   {fonte === "torneios" && inscritosDe === row.id && (
                     <div className={styles.recordsList} style={{ paddingLeft: "18px" }}>
