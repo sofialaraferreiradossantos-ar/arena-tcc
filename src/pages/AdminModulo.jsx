@@ -10,6 +10,7 @@ import {
 } from "react-icons/fa";
 import styles from "../styles/administrador.module.css";
 import { requisicaoApi } from "../services/api.js";
+import NovaReservaAdmin from "../components/admin/NovaReservaAdmin.jsx";
 
 const STATUS_AGENDAMENTO = {
   confirmado: "Confirmado",
@@ -54,6 +55,11 @@ function adminLogado() {
 // mostrando quem fez a reserva
 function agendamentoParaLinha(agendamento) {
   const [ano, mes, dia] = agendamento.data.split("-");
+  const agora = new Date();
+  const hoje = agora.toLocaleDateString("sv-SE");
+  const futura =
+    agendamento.data > hoje ||
+    (agendamento.data === hoje && agendamento.horaInicio > agora.toTimeString().slice(0, 5));
   return {
     id: agendamento.id,
     name: agendamento.quadra.nome,
@@ -61,6 +67,9 @@ function agendamentoParaLinha(agendamento) {
     role: `Feito por ${agendamento.cliente.nome}`,
     roleDetail: agendamento.cliente.email,
     status: STATUS_AGENDAMENTO[agendamento.status] || agendamento.status,
+    statusBanco: agendamento.status,
+    // Só reserva que ainda não começou pode ser cancelada
+    podeCancelar: futura && agendamento.status !== "cancelado",
   };
 }
 
@@ -102,6 +111,7 @@ function torneioParaLinha(torneio) {
       dataBR(torneio.dt_torn),
       torneio.modalidade_torn,
       torneio.categoria_torn,
+      torneio.nivel_torn,
       torneio.local_torn,
       torneio.valor_part === null ? "Gratuito" : reais(torneio.valor_part),
     ]
@@ -110,7 +120,14 @@ function torneioParaLinha(torneio) {
     role: limite
       ? `${torneio.inscritos} de ${limite} inscritos`
       : `${torneio.inscritos} inscritos`,
-    roleDetail: [`Equipes de ${torneio.integrantes_torn}`, torneio.premiacao_torn].filter(Boolean).join(" · "),
+    roleDetail: [
+      Number(torneio.integrantes_torn) === 2
+        ? "Duplas"
+        : Number(torneio.integrantes_torn) === 4
+          ? "Quartetos"
+          : `Equipes de ${torneio.integrantes_torn}`,
+      torneio.premiacao_torn,
+    ].filter(Boolean).join(" · "),
     integrantes: Number(torneio.integrantes_torn),
     status: STATUS_TORNEIO[torneio.status_torn] || torneio.status_torn,
     statusBanco: torneio.status_torn,
@@ -161,7 +178,9 @@ const CAMPOS = {
     { name: "desc_torn", placeholder: "Descrição", required: true },
     { name: "modalidade_torn", placeholder: "Modalidade", options: ["Futevôlei", "Beach Tennis"], required: true },
     { name: "categoria_torn", placeholder: "Categoria", options: ["Feminino", "Masculino", "Misto"], required: true },
-    { name: "local_torn", placeholder: "Local (ex.: Quadra 1)", maxLength: 20, required: true },
+    { name: "nivel_torn", placeholder: "Nível dos jogadores", options: ["Iniciante", "Intermediário", "Avançado"], required: true },
+    // Opções preenchidas com as quadras cadastradas (o torneio ocupa a quadra no dia)
+    { name: "local_torn", placeholder: "Quadra do torneio", options: [], required: true },
     { name: "integrantes_torn", placeholder: "Integrantes por equipe (ex.: 2)", type: "number", required: true },
     { name: "limite_part_torn", placeholder: "Limite de participantes", type: "number" },
     { name: "premiacao_torn", placeholder: "Premiação" },
@@ -194,11 +213,11 @@ const moduleData = {
     icon: <FaRegCalendarAlt />,
     title: "Agendamentos",
     description:
-      "Todas as reservas feitas pelos clientes, com quem fez cada uma.",
-    // Só aparecem reservas reais: as que os clientes fazem pelo site
+      "Todas as reservas, com quem fez cada uma. Registre reservas para clientes e cancele quando preciso.",
+    action: "Nova reserva",
     fonte: "agendamentos",
     vazio:
-      "Nenhum agendamento ainda. As reservas aparecem aqui quando um cliente agenda uma quadra.",
+      "Nenhum agendamento ainda. As reservas aparecem aqui quando um cliente agenda uma quadra ou a arena registra uma.",
     rows: [],
   },
   torneios: {
@@ -264,10 +283,18 @@ function ConteudoModulo({ modulo }) {
   const [relatorio, setRelatorio] = useState(null);
   const [senhas, setSenhas] = useState({ senhaAtual: "", novaSenha: "" });
   const admin = adminLogado();
+  // Configurações: dados da conta vindos do banco (GET /auth/admin/conta)
+  const [conta, setConta] = useState(null);
+  const [dadosConta, setDadosConta] = useState({ nome_usu: "", email_usu: "" });
+  // Quadras: horários da semana (DISPONIBILIDADES) da quadra aberta na lista
+  const [horariosDe, setHorariosDe] = useState(null);
+  const [horariosQuadra, setHorariosQuadra] = useState([]);
+  // Torneios: nomes das quadras para o campo "Quadra do torneio"
+  const [nomesQuadras, setNomesQuadras] = useState([]);
 
   const mensagemErro = (error) =>
     error.precisaLogin
-      ? "Sua sessão expirou. Saia e entre novamente no painel."
+      ? "Sua sessão terminou. Saia e entre novamente no painel."
       : error.message;
 
   // Busca os registros do módulo no back-end
@@ -294,6 +321,28 @@ function ConteudoModulo({ modulo }) {
       .catch((error) => setErroBanco(mensagemErro(error)));
   }, [modulo]);
 
+  // Torneios: lista de quadras para escolher o local do torneio
+  useEffect(() => {
+    if (modulo !== "torneios") return;
+    requisicaoApi("/quadras?disponivel=todos&limit=100")
+      .then((resultado) => setNomesQuadras(resultado.dados.map((q) => q.nome)))
+      .catch(() => setNomesQuadras([]));
+  }, [modulo]);
+
+  // Configurações: carrega os dados da conta do administrador logado
+  useEffect(() => {
+    if (modulo !== "configuracoes") return;
+    requisicaoApi("/auth/admin/conta", { autenticado: "admin" })
+      .then((resultado) => {
+        setConta(resultado.dados);
+        setDadosConta({
+          nome_usu: resultado.dados.nome_usu,
+          email_usu: resultado.dados.email_usu,
+        });
+      })
+      .catch((error) => setErroBanco(mensagemErro(error)));
+  }, [modulo]);
+
   if (!config && modulo !== "relatorios" && modulo !== "configuracoes") {
     return <Navigate to="/administrador" replace />;
   }
@@ -313,8 +362,9 @@ function ConteudoModulo({ modulo }) {
     setNotice("");
     setErroBanco("");
     try {
-      await acao();
-      setNotice(sucesso);
+      const resultado = await acao();
+      // "sucesso" pode ser um texto fixo ou uma função que usa a resposta
+      setNotice(typeof sucesso === "function" ? sucesso(resultado) : sucesso);
       await recarregar();
       return true;
     } catch (error) {
@@ -345,7 +395,7 @@ function ConteudoModulo({ modulo }) {
       sucesso = "Torneio cadastrado com sucesso.";
       caminho = "/torneios";
       dados.status_torn = "aberto";
-      ["limite_part_torn", "valor_part", "premiacao_torn", "modalidade_torn", "categoria_torn", "local_torn"].forEach((campo) => {
+      ["limite_part_torn", "valor_part", "premiacao_torn", "modalidade_torn", "categoria_torn", "nivel_torn", "local_torn"].forEach((campo) => {
         if (dados[campo] === "" || dados[campo] === undefined) dados[campo] = null;
       });
       // Integrantes por equipe (o administrador define em cada torneio)
@@ -453,6 +503,64 @@ function ConteudoModulo({ modulo }) {
     } catch (error) {
       setErroBanco(mensagemErro(error));
     }
+  };
+
+  // Agendamentos: cancela a reserva (DELETE /agendamentos/:id). Pagamento
+  // on-line pago é estornado no Stripe e o cliente recebe uma notificação.
+  const cancelarReserva = (row) => {
+    const confirmou = window.confirm(
+      `Cancelar a reserva da ${row.name} (${row.detail}), ${row.role.toLowerCase()}?\n\n` +
+        "Se já foi paga on-line, o valor é estornado ao cliente. O cliente recebe um aviso.",
+    );
+    if (!confirmou) return;
+    executar(
+      `c${row.id}`,
+      () =>
+        requisicaoApi(`/agendamentos/${row.id}`, {
+          method: "DELETE",
+          autenticado: "admin",
+        }),
+      (resposta) => resposta.mensagem,
+    );
+  };
+
+  // Quadras: horários da semana da quadra (GET /disponibilidades?id_qd=)
+  const carregarHorarios = async (idQuadra) => {
+    const resultado = await requisicaoApi(
+      `/disponibilidades?id_qd=${idQuadra}&status=todos`,
+    );
+    setHorariosQuadra(resultado.dados);
+  };
+
+  const verHorarios = async (row) => {
+    if (horariosDe === row.id) {
+      setHorariosDe(null);
+      return;
+    }
+    setErroBanco("");
+    try {
+      await carregarHorarios(row.id);
+      setHorariosDe(row.id);
+    } catch (error) {
+      setErroBanco(mensagemErro(error));
+    }
+  };
+
+  // Quadras: abre ou fecha um dia da semana (PATCH /disponibilidades/:id)
+  const alterarDiaQuadra = (row, horarioDia) => {
+    const abrir = horarioDia.status_disp !== "disponivel";
+    executar(
+      `d${horarioDia.id_disp}`,
+      async () => {
+        await requisicaoApi(`/disponibilidades/${horarioDia.id_disp}`, {
+          method: "PATCH",
+          body: { status_disp: abrir ? "disponivel" : "indisponivel" },
+          autenticado: "admin",
+        });
+        await carregarHorarios(row.id);
+      },
+      `${row.name}: ${horarioDia.dia_semana} ${abrir ? "aberto para reservas" : "fechado para reservas"}.`,
+    );
   };
 
   // Quadras: deixa a quadra disponível ou indisponível (PATCH /quadras/:id)
@@ -567,13 +675,37 @@ function ConteudoModulo({ modulo }) {
     executar(
       "senha",
       () =>
-        requisicaoApi(`/usuarios/atualiza-senha/${admin.id_usu}`, {
+        requisicaoApi(`/usuarios/atualiza-senha/${conta.id_usu}`, {
           method: "PATCH",
           body: senhas,
         }),
       "Senha alterada com sucesso.",
     );
     setSenhas({ senhaAtual: "", novaSenha: "" });
+  };
+
+  // Minha conta: altera nome e e-mail (PATCH /usuarios/:id)
+  const salvarDadosConta = async (event) => {
+    event.preventDefault();
+    const nome_usu = dadosConta.nome_usu.trim();
+    const email_usu = dadosConta.email_usu.trim().toLowerCase();
+    const ok = await executar(
+      "conta",
+      () =>
+        requisicaoApi(`/usuarios/${conta.id_usu}`, {
+          method: "PATCH",
+          body: { nome_usu, email_usu },
+          autenticado: "admin",
+        }),
+      "Dados da conta atualizados.",
+    );
+    if (!ok) return;
+    setConta((atual) => ({ ...atual, nome_usu, email_usu }));
+    // Atualiza o nome salvo no navegador ("Olá, ..." no painel)
+    localStorage.setItem(
+      "administrador",
+      JSON.stringify({ ...(admin || {}), nome_usu, email_usu }),
+    );
   };
 
   const cards = relatorio
@@ -665,16 +797,86 @@ function ConteudoModulo({ modulo }) {
 
         {modulo === "configuracoes" && (
           <section className={styles.modulePanel}>
-            <div className={styles.settingsList}>
-              <div className={styles.settingRow}>
-                <span>
-                  <strong>{admin?.nome_usu || "Administrador"}</strong>
-                  <small>{admin?.email_usu || "—"}</small>
-                </span>
-              </div>
-            </div>
+            <span className={styles.panelEyebrow}>MINHA CONTA</span>
+            <h2 className={styles.contaTitulo}>Dados da conta</h2>
 
-            {admin && Number.isInteger(Number(admin.id_usu)) ? (
+            {!conta && !erroBanco && (
+              <p className={styles.recordsEmpty}>Carregando dados da conta...</p>
+            )}
+
+            {conta && (
+              <dl className={styles.contaGrid}>
+                <div>
+                  <dt>Nome</dt>
+                  <dd>{conta.nome_usu}</dd>
+                </div>
+                <div>
+                  <dt>E-mail</dt>
+                  <dd>{conta.email_usu}</dd>
+                </div>
+                <div>
+                  <dt>Perfil</dt>
+                  <dd>Administrador</dd>
+                </div>
+                <div>
+                  <dt>Situação</dt>
+                  <dd>
+                    <span className={styles.contaStatus}>
+                      {conta.status_usu === "ativo" ? "Ativo" : conta.status_usu}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Cadastrado em</dt>
+                  <dd>{conta.emergencia ? "Conta do servidor (.env)" : dataBR(conta.dt_cad)}</dd>
+                </div>
+                <div>
+                  <dt>Código da conta</dt>
+                  <dd>{conta.emergencia ? "—" : `#${conta.id_usu}`}</dd>
+                </div>
+              </dl>
+            )}
+
+            {conta && !conta.emergencia && (
+              <>
+                <h3 className={styles.contaSubtitulo}>Editar dados</h3>
+                <form className={styles.moduleForm} onSubmit={salvarDadosConta}>
+                  <input
+                    type="text"
+                    value={dadosConta.nome_usu}
+                    onChange={(event) =>
+                      setDadosConta((atual) => ({ ...atual, nome_usu: event.target.value }))
+                    }
+                    placeholder="Nome"
+                    aria-label="Nome"
+                    maxLength={100}
+                    required
+                  />
+                  <input
+                    type="email"
+                    value={dadosConta.email_usu}
+                    onChange={(event) =>
+                      setDadosConta((atual) => ({ ...atual, email_usu: event.target.value }))
+                    }
+                    placeholder="E-mail"
+                    aria-label="E-mail"
+                    maxLength={100}
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className={styles.moduleButton}
+                    disabled={salvandoId === "conta"}
+                  >
+                    {salvandoId === "conta" ? "Salvando..." : "Salvar dados"}
+                  </button>
+                </form>
+
+                <h3 className={styles.contaSubtitulo}>Trocar senha</h3>
+              </>
+            )}
+
+            {conta && !conta.emergencia ? (
               <form className={styles.moduleForm} onSubmit={trocarSenha}>
                 <input
                   type="password"
@@ -704,12 +906,13 @@ function ConteudoModulo({ modulo }) {
                   {salvandoId === "senha" ? "Salvando..." : "Trocar senha"}
                 </button>
               </form>
-            ) : (
+            ) : conta?.emergencia ? (
               <p className={styles.recordsEmpty}>
                 Esta é a conta de acesso de emergência, definida no arquivo
-                .env do servidor. A senha dela é alterada nesse arquivo.
+                .env do servidor. O nome, o e-mail e a senha dela são alterados
+                nesse arquivo.
               </p>
-            )}
+            ) : null}
             {erroBanco && (
               <p className={styles.errorMessage} role="alert">
                 {erroBanco}
@@ -741,14 +944,30 @@ function ConteudoModulo({ modulo }) {
               )}
             </div>
 
-            {showForm && (
+            {showForm && modulo === "agendamentos" && (
+              <NovaReservaAdmin
+                onSalvo={(mensagem) => {
+                  setErroBanco("");
+                  setNotice(mensagem);
+                  setShowForm(false);
+                  recarregar();
+                }}
+                onErro={setErroBanco}
+              />
+            )}
+
+            {showForm && modulo !== "agendamentos" && (
               <form
                 className={styles.moduleForm}
                 style={{ flexWrap: "wrap" }}
                 onSubmit={handleAdd}
               >
-                {(CAMPOS[modulo] || []).map((campo) =>
-                  renderCampo(campo, formDados, setFormDados),
+                {(CAMPOS[modulo] || [])
+                  // O local do torneio é escolhido entre as quadras cadastradas
+                  .map((campo) =>
+                    campo.name === "local_torn" ? { ...campo, options: nomesQuadras } : campo,
+                  )
+                  .map((campo) => renderCampo(campo, formDados, setFormDados)
                 )}
                 <button
                   type="submit"
@@ -853,6 +1072,13 @@ function ConteudoModulo({ modulo }) {
                         <button
                           type="button"
                           className={styles.rowButton}
+                          onClick={() => verHorarios(row)}
+                        >
+                          {horariosDe === row.id ? "Fechar horários" : "Horários"}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.rowButton}
                           onClick={() => alterarDisponibilidade(row)}
                           disabled={salvandoId === row.id}
                         >
@@ -863,6 +1089,16 @@ function ConteudoModulo({ modulo }) {
                               : "Deixar disponível"}
                         </button>
                       </span>
+                    )}
+                    {fonte === "agendamentos" && row.podeCancelar && (
+                      <button
+                        type="button"
+                        className={styles.rowButton}
+                        onClick={() => cancelarReserva(row)}
+                        disabled={salvandoId === `c${row.id}`}
+                      >
+                        {salvandoId === `c${row.id}` ? "Cancelando..." : "Cancelar reserva"}
+                      </button>
                     )}
                   </article>
 
@@ -889,6 +1125,51 @@ function ConteudoModulo({ modulo }) {
                         {salvandoId === `q${row.id}` ? "Salvando..." : "Salvar alterações"}
                       </button>
                     </form>
+                  )}
+
+                  {/* Horários da semana da quadra (tabela DISPONIBILIDADES) */}
+                  {fonte === "quadras" && horariosDe === row.id && (
+                    <div className={styles.recordsList} style={{ paddingLeft: "18px" }}>
+                      <p
+                        className={styles.recordsEmpty}
+                        style={{ margin: "6px 0 0", textAlign: "left" }}
+                      >
+                        Horários de funcionamento da <strong>{row.name}</strong>. Um dia
+                        fechado não aparece para os clientes na hora de agendar.
+                      </p>
+                      {horariosQuadra.length === 0 && (
+                        <p className={styles.recordsEmpty}>
+                          Sem horários cadastrados: vale o horário padrão da arena
+                          (seg a sex 08h-22h, sáb e dom 08h-18h).
+                        </p>
+                      )}
+                      {horariosQuadra.map((horarioDia) => (
+                        <article className={styles.recordRow} key={horarioDia.id_disp}>
+                          <div>
+                            <strong>{horarioDia.dia_semana}</strong>
+                            <span>
+                              {horarioDia.hora_inicio} às {horarioDia.hora_fim}
+                            </span>
+                          </div>
+                          <span className={styles.recordRole}>Reservas de 1 hora</span>
+                          <span
+                            className={`${styles.status} ${getStatusClass(
+                              horarioDia.status_disp === "disponivel" ? "Aberto" : "Indisponível",
+                            )}`}
+                          >
+                            {horarioDia.status_disp === "disponivel" ? "Aberto" : "Fechado"}
+                          </span>
+                          <button
+                            type="button"
+                            className={styles.rowButton}
+                            onClick={() => alterarDiaQuadra(row, horarioDia)}
+                            disabled={salvandoId === `d${horarioDia.id_disp}`}
+                          >
+                            {horarioDia.status_disp === "disponivel" ? "Fechar este dia" : "Abrir este dia"}
+                          </button>
+                        </article>
+                      ))}
+                    </div>
                   )}
 
                   {fonte === "torneios" && inscritosDe === row.id && (

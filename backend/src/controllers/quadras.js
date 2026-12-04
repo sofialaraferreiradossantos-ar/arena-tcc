@@ -2,6 +2,7 @@ const fse = require("fs-extra");
 const db = require("../database/Connection");
 const montarUpdate = require("../utils/montarUpdate");
 const { gerarUrl } = require("../utils/gerarUrl");
+const { DIAS_SEMANA, HORARIO_PADRAO } = require("../utils/agendamento");
 
 // Imagem mostrada quando a quadra não tem foto (backend/public/quadras)
 const IMAGEM_PADRAO = "sem-imagem.jpg";
@@ -230,6 +231,21 @@ module.exports = {
                 VALUES (?, ?, ?, ?, ?, ?, ?);
             `;
             const [resultado] = await db.query(sql, [texto(nome_qd), tipo_qd, desc_qd, status_qd, valor, imagem_qd, destaque]);
+
+            // Quadra nova já nasce com o horário padrão da arena em
+            // DISPONIBILIDADES (seg-sex 08h-22h, sáb e dom 08h-18h); o
+            // administrador pode fechar dias depois, no painel
+            const linhasHorario = DIAS_SEMANA.map((dia) => {
+                const { hora_inicio, hora_fim } = ["Sábado", "Domingo"].includes(dia)
+                    ? HORARIO_PADRAO.fimDeSemana
+                    : HORARIO_PADRAO.semana;
+                return [resultado.insertId, dia, hora_inicio, hora_fim, "disponivel"];
+            });
+            await db.query(
+                "INSERT INTO disponibilidades (id_qd, dia_semana, hora_inicio, hora_fim, status_disp) VALUES ?;",
+                [linhasHorario]
+            );
+
             return response.status(201).json({
                 sucesso: true,
                 mensagem: "Quadra cadastrada com sucesso.",

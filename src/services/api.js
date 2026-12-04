@@ -9,7 +9,7 @@ export class ErroApi extends Error {
     this.status = status;
   }
 
-  // Sessão expirada (backend reiniciado) ou conta errada (ex.: admin)
+  // Sessão encerrada (clicou em Sair / conta inativada) ou conta errada (ex.: admin)
   get precisaLogin() {
     return this.status === 401 || this.status === 403;
   }

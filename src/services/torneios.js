@@ -1,9 +1,9 @@
 // Torneios vindos do banco (GET /torneios), no formato usado pelas telas
 // de lista, detalhes e inscrição.
 import { requisicaoApi } from "./api.js";
-import quadra1 from "../mockup/imagens/quadra1.jpg";
-import quadra2 from "../mockup/imagens/quadra2.jpg";
-import quadra3 from "../mockup/imagens/quadra3.jpg";
+import quadra1 from "../assets/arena/quadra1.jpg";
+import quadra2 from "../assets/arena/quadra2.jpg";
+import quadra3 from "../assets/arena/quadra3.jpg";
 
 // Fotos da arena usadas quando não há foto de quadra cadastrada
 const FOTOS_ARENA = [quadra1, quadra2, quadra3];
@@ -29,23 +29,44 @@ export function formatarValor(valor) {
 export const MODALIDADES = ["Futevôlei", "Beach Tennis"];
 export const CATEGORIAS_TORNEIO = ["Feminino", "Masculino", "Misto"];
 
-// Torneios da categoria do cliente (Feminino/Masculino), mistos e os sem categoria
+// Filtro de "Minha categoria": mostra SÓ os torneios exatamente da categoria
+// (Feminino, Masculino ou Misto) e do nível escolhidos pelo cliente.
 export function torneioCombina(torneio, minhaCategoria) {
-  if (!minhaCategoria?.genero || !torneio.categoria) return true;
-  return torneio.categoria === "Misto" || torneio.categoria === minhaCategoria.genero;
+  if (!minhaCategoria) return true;
+  const categoriaOk =
+    !minhaCategoria.genero || torneio.categoria === minhaCategoria.genero;
+  // Torneio sem nível (backend antigo, ainda sem a coluna nivel_torn): não
+  // some da lista por causa disso
+  const nivelOk =
+    !minhaCategoria.nivel || !torneio.nivel || torneio.nivel === minhaCategoria.nivel;
+  return categoriaOk && nivelOk;
+}
+
+// "2 integrantes" -> "Duplas", "4 integrantes" -> "Quartetos"
+export function formatoEquipe(integrantes) {
+  const nomes = { 1: "Individual", 2: "Duplas", 3: "Trios", 4: "Quartetos" };
+  return nomes[integrantes] || `Equipes de ${integrantes}`;
 }
 
 function converter(t, fotosQuadras = []) {
   const limite = t.limite_part_torn ? Number(t.limite_part_torn) : null;
   const inscritos = Number(t.inscritos || 0);
-  const vagasRestantes = limite === null ? null : Math.max(0, limite - inscritos);
+  // Vagas que dá para ocupar de fato = lugares livres nas equipes
+  // cadastradas pelo administrador (sem passar do limite do torneio)
+  const vagasEquipes = Number(t.vagas_equipes || 0);
+  const vagasRestantes =
+    limite === null
+      ? vagasEquipes
+      : Math.min(vagasEquipes, Math.max(0, limite - inscritos));
+  const integrantesPorEquipe = Number(t.integrantes_torn || 2);
 
   return {
     id: t.id_torn,
     nome: t.nome_torn,
-    // Colunas modalidade_torn, categoria_torn e local_torn (tabela TORNEIOS)
+    // Colunas modalidade_torn, categoria_torn, nivel_torn e local_torn
     modalidade: t.modalidade_torn || null,
     categoria: t.categoria_torn || null,
+    nivel: t.nivel_torn || null,
     local: t.local_torn || "A definir",
     data: formatarData(t.dt_torn),
     descricao: t.desc_torn,
@@ -56,13 +77,14 @@ function converter(t, fotosQuadras = []) {
     limite,
     inscritos,
     // Integrantes por equipe, definido pelo administrador (integrantes_torn)
-    integrantesPorEquipe: Number(t.integrantes_torn || 2),
+    integrantesPorEquipe,
+    formato: formatoEquipe(integrantesPorEquipe),
+    vagasRestantes,
     vagasTexto:
-      limite === null
-        ? "Sem limite de vagas"
-        : `${vagasRestantes} de ${limite} vagas disponíveis`,
-    aceitaInscricao:
-      t.status_torn === "aberto" && (vagasRestantes === null || vagasRestantes > 0),
+      vagasRestantes === 0
+        ? "Sem vagas no momento"
+        : `${vagasRestantes} ${vagasRestantes === 1 ? "vaga disponível" : "vagas disponíveis"}`,
+    aceitaInscricao: t.status_torn === "aberto" && vagasRestantes > 0,
     imagem: imagemDoTorneio(t, fotosQuadras),
   };
 }

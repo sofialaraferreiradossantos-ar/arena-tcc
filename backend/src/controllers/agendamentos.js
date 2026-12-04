@@ -5,35 +5,131 @@ const {
     normalizarHora,
     existeConflito,
     estaNoFuturo,
-    validarReservaCliente
+    validarReservaCliente,
+    horariosDaQuadra,
+    conferirHorarioDaQuadra
 } = require("../utils/agendamento");
 const { cancelarPagamentoOnline } = require("./stripe");
-const { notificarAdmins } = require("../utils/notificacoes");
+const { notificarAdmins, notificarUsuario } = require("../utils/notificacoes");
 
 const STATUS_AGENDAMENTO = ["pendente", "confirmado", "cancelado"];
 
-// Agendamento do cliente logado (null se não existir ou for de outra pessoa)
-async function buscarAgendamentoDoCliente(id_agend, id_usu, conexao = db, bloquear = false) {
+// Agendamento pelo id. Com id_usu, só se for desse cliente (senão null).
+async function buscarAgendamento(id_agend, id_usu = null, conexao = db, bloquear = false) {
     const [rows] = await conexao.query(
         `
             SELECT
-                id_agend,
-                id_qd,
-                DATE_FORMAT(dt_agend, '%Y-%m-%d') AS dt_agend,
-                TIME_FORMAT(hora_inicio, '%H:%i:%s') AS hora_inicio,
-                TIME_FORMAT(hora_fim, '%H:%i:%s') AS hora_fim,
-                status_agend
-            FROM agendamentos
-            WHERE id_agend = ? AND id_usu = ?
+                a.id_agend,
+                a.id_qd,
+                a.id_usu,
+                DATE_FORMAT(a.dt_agend, '%Y-%m-%d') AS dt_agend,
+                TIME_FORMAT(a.hora_inicio, '%H:%i:%s') AS hora_inicio,
+                TIME_FORMAT(a.hora_fim, '%H:%i:%s') AS hora_fim,
+                a.status_agend,
+                q.nome_qd,
+                u.nome_usu
+            FROM agendamentos a
+            INNER JOIN quadras q ON q.id_qd = a.id_qd
+            INNER JOIN usuarios u ON u.id_usu = a.id_usu
+            WHERE a.id_agend = ? ${id_usu === null ? "" : "AND a.id_usu = ?"}
             ${bloquear ? "FOR UPDATE" : ""};
         `,
-        [id_agend, id_usu]
+        id_usu === null ? [id_agend] : [id_agend, id_usu]
     );
     return rows[0] || null;
 }
 
 function erro(response, status, mensagem) {
     return response.status(status).json({ sucesso: false, mensagem, dados: null });
+}
+
+function dataBR(dataISO) {
+    const [ano, mes, dia] = dataISO.split("-");
+    return `${dia}/${mes}/${ano}`;
+}
+
+// =====================================================
+// CANCELAMENTO DE UMA RESERVA (usado pelo cliente e pelo administrador)
+// Pagamento on-line pendente: a cobrança é encerrada no Stripe.
+// Pagamento on-line pago: o valor é estornado no Stripe.
+// Devolve { erro: [status, mensagem] } ou { estornado }.
+// =====================================================
+async function cancelarReserva(agendamento, { porAdmin = false } = {}) {
+    if (agendamento.status_agend === "cancelado") {
+        return { erro: [400, "Este agendamento já foi cancelado."] };
+    }
+
+    if (!estaNoFuturo(agendamento.dt_agend, agendamento.hora_inicio)) {
+        return { erro: [400, "Não é possível cancelar uma reserva que já começou."] };
+    }
+
+    const [pagamentos] = await db.query(
+        `SELECT id_pag, id_agend, status_pag, stripe_session_id, stripe_invoice_id
+         FROM pagamentos
+         WHERE id_agend = ? AND status_pag IN ('pendente', 'pago');`,
+        [agendamento.id_agend]
+    );
+
+    // Reserva cobrada na fatura mensal: a fatura já tem o valor dela
+    if (pagamentos.some((p) => p.stripe_invoice_id)) {
+        return {
+            erro: [409, porAdmin
+                ? "Esta reserva está numa fatura mensal. Anule a fatura no Dashboard do Stripe antes de cancelar."
+                : "Esta reserva está na sua fatura mensal. Para cancelar, fale com a recepção."]
+        };
+    }
+
+    // Pagamento registrado manualmente pelo administrador (sem Stripe): só
+    // o administrador cancela, e a devolução do valor é feita pela arena
+    const pagoNaArena = pagamentos.some((p) => !p.stripe_session_id && p.status_pag === "pago");
+    if (pagoNaArena && !porAdmin) {
+        return { erro: [409, "O pagamento desta reserva foi registrado pela administração. Para cancelar, fale com a recepção."] };
+    }
+
+    let estornado = false;
+
+    for (const pagamento of pagamentos) {
+        if (pagamento.stripe_session_id) {
+            try {
+                const resultado = await cancelarPagamentoOnline(pagamento);
+                if (resultado === "estornado") estornado = true;
+            } catch (error) {
+                console.error("[stripe] Erro ao cancelar pagamento:", error.message);
+                return { erro: [502, "Não foi possível cancelar o pagamento no Stripe. Tente novamente."] };
+            }
+        } else {
+            // Manual: pendente vira cancelado; pago vira estornado (a arena devolve)
+            await db.query(
+                "UPDATE pagamentos SET status_pag = ? WHERE id_pag = ?;",
+                [pagamento.status_pag === "pago" ? "estornado" : "cancelado", pagamento.id_pag]
+            );
+        }
+    }
+
+    await db.query("UPDATE agendamentos SET status_agend = 'cancelado' WHERE id_agend = ?;", [agendamento.id_agend]);
+
+    const quando = `${dataBR(agendamento.dt_agend)} às ${agendamento.hora_inicio.slice(0, 5)}`;
+
+    if (porAdmin) {
+        // Avisa o cliente que a arena cancelou a reserva dele
+        await notificarUsuario(agendamento.id_usu, {
+            tipo: "reserva_cancelada",
+            titulo: "Sua reserva foi cancelada pela arena",
+            mensagem: `A reserva da ${agendamento.nome_qd} em ${quando} foi cancelada pela Arena Beach${estornado ? ". O valor foi estornado e volta pela mesma forma de pagamento" : pagoNaArena ? ". Procure a recepção para receber o valor de volta" : ""}.`,
+            link: "/agendamentos"
+        });
+    } else if (agendamento.status_agend === "confirmado") {
+        // Reserva confirmada cancelada pelo cliente: avisa os administradores
+        // que o horário foi liberado (reserva só pendente não gera aviso)
+        await notificarAdmins({
+            tipo: "reserva_cancelada",
+            titulo: "Reserva cancelada pelo cliente",
+            mensagem: `${agendamento.nome_usu} cancelou a reserva de ${agendamento.nome_qd} em ${quando}${estornado ? " (valor estornado)" : ""}. O horário está livre.`,
+            link: "/administrador/agendamentos"
+        });
+    }
+
+    return { estornado, pagoNaArena };
 }
 
 module.exports = {
@@ -173,6 +269,14 @@ module.exports = {
                 });
             }
 
+            if (!estaNoFuturo(dt_agend, inicio)) {
+                return response.status(400).json({
+                    sucesso: false,
+                    mensagem: "Não é possível agendar um horário que já passou.",
+                    dados: null
+                });
+            }
+
             if (!STATUS_AGENDAMENTO.includes(status_agend)) {
                 return response.status(400).json({
                     sucesso: false,
@@ -183,7 +287,7 @@ module.exports = {
 
             // Verificar se a quadra existe e está disponível
             const [quadraResult] = await db.query(
-                "SELECT status_qd FROM quadras WHERE id_qd = ?;",
+                "SELECT nome_qd, status_qd FROM quadras WHERE id_qd = ?;",
                 [id_qd]
             );
 
@@ -203,18 +307,25 @@ module.exports = {
                 });
             }
 
-            // Verificar se o usuário existe e está ativo
+            // Verificar se o cliente existe e está ativo (reserva é de cliente,
+            // não de administrador)
             const [usuarioResult] = await db.query(
-                "SELECT id_usu FROM usuarios WHERE id_usu = ? AND status_usu = 'ativo';",
+                "SELECT id_usu FROM usuarios WHERE id_usu = ? AND status_usu = 'ativo' AND tipo_usu = 'cliente';",
                 [id_usu]
             );
 
             if (usuarioResult.length === 0) {
                 return response.status(404).json({
                     sucesso: false,
-                    mensagem: "Usuário não encontrado ou inativo.",
+                    mensagem: "Cliente não encontrado ou inativo.",
                     dados: null
                 });
+            }
+
+            // Horário de funcionamento da quadra (disponibilidades) e dia de torneio
+            const erroHorario = await conferirHorarioDaQuadra(id_qd, dt_agend, inicio, fim);
+            if (erroHorario) {
+                return response.status(400).json({ sucesso: false, mensagem: erroHorario, dados: null });
             }
 
             // Verificar se o horário já está ocupado
@@ -234,6 +345,14 @@ module.exports = {
             `;
 
             const [resultado] = await db.query(sql, [id_qd, id_usu, dt_agend, inicio, fim, status_agend]);
+
+            // Avisa o cliente que a arena registrou uma reserva para ele
+            await notificarUsuario(id_usu, {
+                tipo: "nova_reserva",
+                titulo: "A arena registrou uma reserva para você",
+                mensagem: `${quadraResult[0].nome_qd} em ${dataBR(dt_agend)}, das ${inicio.slice(0, 5)} às ${fim.slice(0, 5)}.${status_agend === "pendente" ? " O pagamento é feito na sua fatura mensal ou com a recepção." : ""}`,
+                link: "/agendamentos"
+            });
 
             return response.status(201).json({
                 sucesso: true,
@@ -392,60 +511,43 @@ module.exports = {
 
 
     // =====================================================
-    // CANCELAR AGENDAMENTO - DELETE
+    // CANCELAR AGENDAMENTO (administrador) - DELETE /agendamentos/:id
+    // Mesma regra do cancelamento do cliente: pagamento on-line pendente é
+    // encerrado no Stripe e pagamento on-line pago é estornado. O cliente
+    // recebe uma notificação.
     // =====================================================
     async apagarAgendamentos(request, response) {
         try {
-
             const { id } = request.params;
 
-            if (!validarId(id)) {
-                return response.status(400).json({
-                    sucesso: false,
-                    mensagem: "O id do agendamento deve ser numérico.",
-                    dados: null
-                });
-            }
+            if (!validarId(id)) return erro(response, 400, "O id do agendamento deve ser numérico.");
 
-            const sql = `
-                UPDATE agendamentos
-                SET status_agend = 'cancelado'
-                WHERE id_agend = ?;
-            `;
+            const agendamento = await buscarAgendamento(id);
+            if (!agendamento) return erro(response, 404, "Agendamento não encontrado.");
 
-            const [resultado] = await db.query(sql, [id]);
-
-            if (resultado.affectedRows === 0) {
-                return response.status(404).json({
-                    sucesso: false,
-                    mensagem: "Agendamento não encontrado.",
-                    dados: null
-                });
-            }
+            const resultado = await cancelarReserva(agendamento, { porAdmin: true });
+            if (resultado.erro) return erro(response, ...resultado.erro);
 
             return response.status(200).json({
                 sucesso: true,
-                mensagem: "Agendamento cancelado com sucesso.",
-                dados: {
-                    id_agend: id
-                }
+                mensagem: resultado.estornado
+                    ? "Reserva cancelada e valor estornado ao cliente."
+                    : resultado.pagoNaArena
+                        ? "Reserva cancelada. O pagamento foi feito na arena: devolva o valor ao cliente."
+                        : "Reserva cancelada.",
+                dados: { id_agend: Number(id), estornado: resultado.estornado }
             });
-
         } catch (error) {
-
-            return response.status(500).json({
-                sucesso: false,
-                mensagem: "Erro na requisição.",
-                dados: error.message
-            });
-
+            return response.status(500).json({ sucesso: false, mensagem: "Erro na requisição.", dados: error.message });
         }
     },
 
 
     // =====================================================
     // HORÁRIOS OCUPADOS - GET /agendamentos/ocupados?id_qd=1&dt_agend=AAAA-MM-DD
-    // Público: devolve só os intervalos ocupados, sem dados dos clientes.
+    // Público: devolve os intervalos ocupados (sem dados dos clientes), os
+    // horários em que a quadra funciona nesse dia (tabela disponibilidades)
+    // e o torneio que ocupa a quadra nesse dia, se houver.
     // =====================================================
     async listarOcupados(request, response) {
         try {
@@ -469,11 +571,15 @@ module.exports = {
                 [id_qd, dt_agend]
             );
 
+            const { torneio, inicios } = await horariosDaQuadra(id_qd, dt_agend);
+
             return response.status(200).json({
                 sucesso: true,
                 mensagem: "Horários ocupados.",
                 items: rows.length,
-                dados: rows
+                dados: rows,
+                horarios: inicios.map((hora) => hora.slice(0, 5)),
+                torneio
             });
         } catch (error) {
             return response.status(500).json({ sucesso: false, mensagem: "Erro na requisição.", dados: error.message });
@@ -558,7 +664,7 @@ module.exports = {
         try {
             await conexao.beginTransaction();
 
-            const atual = await buscarAgendamentoDoCliente(id, request.usuario.id_usu, conexao, true);
+            const atual = await buscarAgendamento(id, request.usuario.id_usu, conexao, true);
 
             if (!atual) {
                 await conexao.rollback();
@@ -586,6 +692,13 @@ module.exports = {
             if (quadras[0]?.status_qd !== "disponivel") {
                 await conexao.rollback();
                 return erro(response, 400, "Esta quadra está indisponível no momento.");
+            }
+
+            // Horário de funcionamento da quadra (disponibilidades) e dia de torneio
+            const erroHorario = await conferirHorarioDaQuadra(atual.id_qd, dt_agend, validacao.inicio, validacao.fim, conexao);
+            if (erroHorario) {
+                await conexao.rollback();
+                return erro(response, 400, erroHorario);
             }
 
             if (await existeConflito(atual.id_qd, dt_agend, validacao.inicio, validacao.fim, id, conexao)) {
@@ -630,76 +743,18 @@ module.exports = {
 
             if (!validarId(id)) return erro(response, 400, "O id do agendamento deve ser numérico.");
 
-            const agendamento = await buscarAgendamentoDoCliente(id, request.usuario.id_usu);
-
+            const agendamento = await buscarAgendamento(id, request.usuario.id_usu);
             if (!agendamento) return erro(response, 404, "Agendamento não encontrado.");
-            if (agendamento.status_agend === "cancelado") return erro(response, 400, "Este agendamento já foi cancelado.");
 
-            if (!estaNoFuturo(agendamento.dt_agend, agendamento.hora_inicio)) {
-                return erro(response, 400, "Não é possível cancelar uma reserva que já começou.");
-            }
-
-            const [pagamentos] = await db.query(
-                `SELECT id_pag, id_agend, status_pag, stripe_session_id, stripe_invoice_id
-                 FROM pagamentos
-                 WHERE id_agend = ? AND status_pag IN ('pendente', 'pago');`,
-                [id]
-            );
-
-            // Reserva cobrada na fatura mensal: a fatura já tem o valor dela
-            if (pagamentos.some((p) => p.stripe_invoice_id)) {
-                return erro(response, 409, "Esta reserva está na sua fatura mensal. Para cancelar, fale com a recepção.");
-            }
-
-            // Pagamento registrado pelo administrador (sem sessão do Stripe):
-            // o estorno precisa ser feito pela arena
-            if (pagamentos.some((p) => !p.stripe_session_id && p.status_pag === "pago")) {
-                return erro(response, 409, "O pagamento desta reserva foi registrado pela administração. Para cancelar, fale com a recepção.");
-            }
-
-            let estornado = false;
-
-            for (const pagamento of pagamentos) {
-                if (pagamento.stripe_session_id) {
-                    try {
-                        const resultado = await cancelarPagamentoOnline(pagamento);
-                        if (resultado === "estornado") estornado = true;
-                    } catch (error) {
-                        console.error("[stripe] Erro ao cancelar pagamento:", error.message);
-                        return erro(response, 502, "Não foi possível cancelar o pagamento no Stripe. Tente novamente.");
-                    }
-                } else {
-                    await db.query(
-                        "UPDATE pagamentos SET status_pag = 'cancelado' WHERE id_pag = ? AND status_pag = 'pendente';",
-                        [pagamento.id_pag]
-                    );
-                }
-            }
-
-            await db.query("UPDATE agendamentos SET status_agend = 'cancelado' WHERE id_agend = ?;", [id]);
-
-            // Reserva que estava confirmada: avisa os administradores que o
-            // horário foi liberado (reserva só pendente não gera aviso)
-            if (agendamento.status_agend === "confirmado") {
-                const [[quadra]] = await db
-                    .query("SELECT nome_qd FROM quadras WHERE id_qd = ?;", [agendamento.id_qd])
-                    .catch(() => [[null]]);
-                const [ano, mes, dia] = agendamento.dt_agend.split("-");
-
-                await notificarAdmins({
-                    tipo: "reserva_cancelada",
-                    titulo: "Reserva cancelada pelo cliente",
-                    mensagem: `${request.usuario.nome_usu} cancelou a reserva de ${quadra?.nome_qd ?? "quadra"} em ${dia}/${mes}/${ano} às ${agendamento.hora_inicio.slice(0, 5)}${estornado ? " (valor estornado)" : ""}. O horário está livre.`,
-                    link: "/administrador/agendamentos"
-                });
-            }
+            const resultado = await cancelarReserva(agendamento);
+            if (resultado.erro) return erro(response, ...resultado.erro);
 
             return response.status(200).json({
                 sucesso: true,
-                mensagem: estornado
+                mensagem: resultado.estornado
                     ? "Reserva cancelada. O valor foi estornado e volta pela mesma forma de pagamento."
                     : "Reserva cancelada.",
-                dados: { id_agend: Number(id), estornado }
+                dados: { id_agend: Number(id), estornado: resultado.estornado }
             });
         } catch (error) {
             return response.status(500).json({ sucesso: false, mensagem: "Erro na requisição.", dados: error.message });

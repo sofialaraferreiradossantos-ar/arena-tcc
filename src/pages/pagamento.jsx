@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import styles from "../styles/home.module.css";
-import { horarioFim } from "../mockup/horarios.js";
+import { horarioFim } from "../constantes/horarios.js";
 import { requisicaoApi } from "../services/api.js";
 import { pagarInscricao } from "../services/torneios.js";
+import AvisoAdministrador from "../components/AvisoAdministrador.jsx";
+import { ehAdministrador } from "../services/sessao.js";
 
 function formatarValor(valor) {
   const numero = Number(valor);
@@ -79,6 +81,27 @@ export default function Pagamento() {
       setCarregando(false);
     }
   };
+
+  // Administrador não paga reserva nem inscrição: isso é do cliente
+  if (ehAdministrador()) {
+    return (
+      <div className={styles.container}>
+        <main className={`${styles.app} ${styles.paymentPage}`}>
+          <header className={styles.paymentHeading}>
+            <span>PAGAMENTO</span>
+            <h1>Pagamentos são feitos pelos clientes</h1>
+            <p>Você está na conta de administrador.</p>
+          </header>
+          <AvisoAdministrador
+            titulo="Acompanhe os pagamentos pelo painel"
+            texto="Os clientes pagam as reservas e as inscrições pelo Stripe. No painel você vê as reservas de cada cliente e se já foram pagas (confirmadas) ou ainda aguardam pagamento."
+            destino="/administrador/agendamentos"
+            rotulo="Ver agendamentos e pagamentos"
+          />
+        </main>
+      </div>
+    );
+  }
 
   if (!agendamento && inscricao) {
     const confirmada = inscricao.status === "confirmado";

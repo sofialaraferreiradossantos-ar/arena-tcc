@@ -54,8 +54,40 @@ function validarCamposTorneio(dados) {
     if (dados.categoria_torn !== undefined && !CATEGORIAS_TORNEIO.includes(dados.categoria_torn)) {
         return `A categoria do torneio deve ser: ${CATEGORIAS_TORNEIO.join(", ")}.`;
     }
+    if (dados.nivel_torn !== undefined && !NIVEIS.includes(dados.nivel_torn)) {
+        return `O nível do torneio deve ser: ${NIVEIS.join(", ")}.`;
+    }
     if (dados.local_torn !== undefined && (tamanho(dados.local_torn) === 0 || tamanho(dados.local_torn) > 20)) {
         return "Informe o local (até 20 caracteres).";
+    }
+    return null;
+}
+
+// O torneio ocupa a quadra o dia todo (as reservas desse dia ficam
+// bloqueadas, ver utils/agendamento.js). Por isso o local precisa ser uma
+// quadra cadastrada e não pode ter reservas nem outro torneio na data.
+// Retorna a mensagem de erro ou null.
+async function conferirLocalDoTorneio(local_torn, dt_torn, ignorarTorneio = 0) {
+    const [[quadra]] = await db.query(
+        "SELECT id_qd, nome_qd FROM quadras WHERE nome_qd = ?;",
+        [String(local_torn ?? "").trim()]
+    );
+    if (!quadra) return "Escolha uma das quadras cadastradas como local do torneio.";
+
+    const [[outro]] = await db.query(
+        `SELECT nome_torn FROM torneios
+         WHERE local_torn = ? AND dt_torn = ? AND status_torn <> 'inativo' AND id_torn <> ?
+         LIMIT 1;`,
+        [quadra.nome_qd, dt_torn, ignorarTorneio]
+    );
+    if (outro) return `A ${quadra.nome_qd} já recebe o torneio ${outro.nome_torn} nesse dia.`;
+
+    const [[{ reservas }]] = await db.query(
+        "SELECT COUNT(*) AS reservas FROM agendamentos WHERE id_qd = ? AND dt_agend = ? AND status_agend <> 'cancelado';",
+        [quadra.id_qd, dt_torn]
+    );
+    if (Number(reservas) > 0) {
+        return `Já existe${Number(reservas) > 1 ? "m" : ""} ${reservas} reserva${Number(reservas) > 1 ? "s" : ""} na ${quadra.nome_qd} nesse dia. Cancele em Agendamentos ou escolha outra quadra ou data.`;
     }
     return null;
 }
@@ -83,13 +115,24 @@ module.exports = {
                     t.valor_part,
                     t.modalidade_torn,
                     t.categoria_torn,
+                    t.nivel_torn,
                     t.local_torn,
                     (
                         SELECT COUNT(*)
                         FROM participantes_equipe pe
                         INNER JOIN equipes_torneio e ON e.id_equipe = pe.id_equipe
                         WHERE e.id_torn = t.id_torn AND pe.status_part <> 'cancelado'
-                    ) AS inscritos
+                    ) AS inscritos,
+                    -- Vagas que dá para ocupar de fato: lugares livres nas
+                    -- equipes cadastradas pelo administrador
+                    (
+                        SELECT COALESCE(SUM(GREATEST(t.integrantes_torn - (
+                            SELECT COUNT(*) FROM participantes_equipe pe
+                            WHERE pe.id_equipe = e.id_equipe AND pe.status_part <> 'cancelado'
+                        ), 0)), 0)
+                        FROM equipes_torneio e
+                        WHERE e.id_torn = t.id_torn AND e.status_equipe NOT IN ('inativa', 'eliminada')
+                    ) AS vagas_equipes
                 FROM torneios t
                 ORDER BY t.dt_torn, t.id_torn;
             `;
@@ -132,27 +175,33 @@ module.exports = {
                 valor_part = null,
                 modalidade_torn = null,
                 categoria_torn = null,
+                nivel_torn = null,
                 local_torn = null
             } = request.body || {};
 
             // Data de cadastro definida pelo servidor
             const dt_cad = new Date().toLocaleDateString("sv-SE");
 
-            if (!nome_torn || !dt_torn || !desc_torn || !modalidade_torn || !categoria_torn || !String(local_torn ?? "").trim()) {
+            if (!nome_torn || !dt_torn || !desc_torn || !modalidade_torn || !categoria_torn || !nivel_torn || !String(local_torn ?? "").trim()) {
                 return response.status(400).json({
                     sucesso: false,
-                    mensagem: "Campos obrigatórios: nome_torn, dt_torn, desc_torn, modalidade_torn, categoria_torn e local_torn.",
+                    mensagem: "Campos obrigatórios: nome_torn, dt_torn, desc_torn, modalidade_torn, categoria_torn, nivel_torn e local_torn.",
                     dados: null
                 });
             }
 
-            const erro = validarCamposTorneio({ nome_torn, dt_torn, desc_torn, status_torn, limite_part_torn, integrantes_torn, premiacao_torn, valor_part, modalidade_torn, categoria_torn, local_torn });
+            const erro = validarCamposTorneio({ nome_torn, dt_torn, desc_torn, status_torn, limite_part_torn, integrantes_torn, premiacao_torn, valor_part, modalidade_torn, categoria_torn, nivel_torn, local_torn });
             if (erro) {
                 return response.status(400).json({
                     sucesso: false,
                     mensagem: erro,
                     dados: null
                 });
+            }
+
+            const erroLocal = await conferirLocalDoTorneio(local_torn, dt_torn);
+            if (erroLocal) {
+                return response.status(409).json({ sucesso: false, mensagem: erroLocal, dados: null });
             }
 
             const sql = `
@@ -169,10 +218,11 @@ module.exports = {
                         valor_part,
                         modalidade_torn,
                         categoria_torn,
+                        nivel_torn,
                         local_torn
                     )
                 VALUES
-                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             `;
 
             const valores = [
@@ -187,6 +237,7 @@ module.exports = {
                 valor_part,
                 modalidade_torn,
                 categoria_torn,
+                nivel_torn,
                 local_torn
             ];
 
@@ -208,6 +259,7 @@ module.exports = {
                     valor_part,
                     modalidade_torn,
                     categoria_torn,
+                    nivel_torn,
                     local_torn
                 }
             });
@@ -250,6 +302,24 @@ module.exports = {
                 });
             }
 
+            // Mudou a data ou o local: confere a quadra nesse dia
+            if (dados.dt_torn !== undefined || dados.local_torn !== undefined) {
+                const [[atual]] = await db.query(
+                    "SELECT DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn, local_torn, status_torn FROM torneios WHERE id_torn = ?;",
+                    [id]
+                );
+                if (atual && (dados.status_torn ?? atual.status_torn) !== "inativo") {
+                    const erroLocal = await conferirLocalDoTorneio(
+                        dados.local_torn ?? atual.local_torn,
+                        dados.dt_torn ?? atual.dt_torn,
+                        id
+                    );
+                    if (erroLocal) {
+                        return response.status(409).json({ sucesso: false, mensagem: erroLocal, dados: null });
+                    }
+                }
+            }
+
             // Mapeamento dos campos válidos (dt_cad não é editável)
             const { setClauses, values } = montarUpdate(dados, {
                 nome_torn: "nome_torn",
@@ -262,6 +332,7 @@ module.exports = {
                 valor_part: "valor_part",
                 modalidade_torn: "modalidade_torn",
                 categoria_torn: "categoria_torn",
+                nivel_torn: "nivel_torn",
                 local_torn: "local_torn"
             });
 
@@ -398,7 +469,7 @@ module.exports = {
 
             // FOR UPDATE: duas inscrições ao mesmo tempo não passam das vagas
             [[torneio]] = await conexao.query(
-                "SELECT id_torn, nome_torn, status_torn, limite_part_torn, integrantes_torn, valor_part, DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn FROM torneios WHERE id_torn = ? FOR UPDATE;",
+                "SELECT id_torn, nome_torn, status_torn, limite_part_torn, integrantes_torn, valor_part, nivel_torn, DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn FROM torneios WHERE id_torn = ? FOR UPDATE;",
                 [id]
             );
 
@@ -417,6 +488,12 @@ module.exports = {
             if (torneio.dt_torn < dt_part) {
                 await conexao.rollback();
                 return erro(400, "Este torneio já aconteceu. As inscrições estão encerradas.");
+            }
+
+            // Cada torneio é para um nível de jogador
+            if (torneio.nivel_torn && nivel_part !== torneio.nivel_torn) {
+                await conexao.rollback();
+                return erro(400, `Este torneio é para jogadores de nível ${torneio.nivel_torn}.`);
             }
 
             [[equipe]] = await conexao.query(
@@ -483,6 +560,7 @@ module.exports = {
                 await conexao.rollback();
                 return erro(409, "Você já está inscrito neste torneio.");
             }
+
 
             const [[{ naEquipe }]] = await conexao.query(
                 "SELECT COUNT(*) AS naEquipe FROM participantes_equipe WHERE id_equipe = ? AND status_part <> 'cancelado';",
@@ -656,7 +734,7 @@ module.exports = {
             }
             const [torneios] = await db.query(`
                 SELECT id_torn, nome_torn, DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn, status_torn, limite_part_torn, integrantes_torn,
-                       modalidade_torn, categoria_torn, local_torn
+                       modalidade_torn, categoria_torn, nivel_torn, local_torn
                 FROM torneios
                 WHERE id_torn = ?;
             `, [id]);

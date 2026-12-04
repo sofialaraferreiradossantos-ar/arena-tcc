@@ -1,7 +1,7 @@
 const Stripe = require("stripe");
 const db = require("../database/Connection");
 const { validarId } = require("../utils/validacoes");
-const { validarReservaCliente, existeConflito } = require("../utils/agendamento");
+const { validarReservaCliente, existeConflito, conferirHorarioDaQuadra } = require("../utils/agendamento");
 const { notificarAdmins } = require("../utils/notificacoes");
 
 // =====================================================
@@ -538,6 +538,13 @@ module.exports = {
                     mensagem: "Esta quadra não tem um valor válido para pagamento online.",
                     dados: null
                 });
+            }
+
+            // Horário de funcionamento da quadra (disponibilidades) e dia de torneio
+            const erroHorario = await conferirHorarioDaQuadra(id_qd, dt_agend, inicio, fim, conexao);
+            if (erroHorario) {
+                await conexao.rollback();
+                return response.status(400).json({ sucesso: false, mensagem: erroHorario, dados: null });
             }
 
             if (await existeConflito(id_qd, dt_agend, inicio, fim, 0, conexao)) {

@@ -111,7 +111,7 @@ export default function Cadastro() {
             <input
               name="email"
               type="email"
-              placeholder="voce@email.com"
+              placeholder="Seu e-mail"
               autoComplete="email"
               maxLength={100}
               required

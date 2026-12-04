@@ -99,6 +99,8 @@ CREATE TABLE torneios (
     modalidade_torn   VARCHAR(20)   NOT NULL,
     -- 'Feminino', 'Masculino' ou 'Misto'
     categoria_torn    VARCHAR(20)   NOT NULL,
+    -- 'Iniciante', 'Intermediário' ou 'Avançado' (nível dos jogadores)
+    nivel_torn        VARCHAR(20)   NOT NULL,
     -- Quadra onde o torneio acontece (ex.: 'Quadra 1')
     local_torn        VARCHAR(20)   NOT NULL,
     PRIMARY KEY (id_torn)
@@ -152,7 +154,7 @@ CREATE TABLE participantes_equipe (
 -- sempre um dos dois, nunca os dois (regra conferida também no back-end)
 -- Forma de pagamento (forma_pag): 'Pix', 'Cartão' ou 'Fatura' (sempre
 -- on-line); 'Online' enquanto o pagamento pelo Stripe não é concluído.
--- Banco novo: este arquivo já cria tudo. Os scripts 008 a 016 servem só
+-- Banco novo: este arquivo já cria tudo. Os scripts 008 a 017 servem só
 -- para atualizar um banco criado com a versão antiga do 002.
 -- --------------------------------------------------
 CREATE TABLE pagamentos (

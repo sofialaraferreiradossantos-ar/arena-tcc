@@ -1,13 +1,13 @@
 {
-  "name": "aula_node",
+  "name": "arena-beach-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "API da Arena Beach: reservas de quadras, torneios, pagamentos (Stripe) e painel administrativo",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
     "faturar": "node src/scripts/faturar-mes.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "senhas": "node src/scripts/migrate-passwords.js"
   },
   "repository": {
     "type": "git",

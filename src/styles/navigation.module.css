@@ -508,3 +508,25 @@
 }
 
 /* ==== FIM DO TEMA CLARO GERADO ==== */
+
+/* Botões do topo (Administração, Entrar, Cadastrar): só o da opção
+   escolhida fica laranja. Fora do bloco gerado, para o script
+   gerar-tema-claro.mjs não apagar. */
+/* !important: precisa ganhar da regra antiga .quickLink[aria-current="page"],
+   que só pinta a borda */
+.quickLinkAtivo,
+.quickLinkAtivo:hover,
+:global(html[data-theme="light"]) .quickLinkAtivo,
+:global(html[data-theme="light"]) .quickLinkAtivo:hover {
+  border-color: #ff8800 !important;
+  background: linear-gradient(135deg, #ff8800, #ff9b32) !important;
+  color: #15120e !important;
+  box-shadow: 0 7px 20px rgba(255, 136, 0, 0.2) !important;
+}
+
+.quickLinkAtivo svg,
+.quickLinkAtivo span,
+:global(html[data-theme="light"]) .quickLinkAtivo svg,
+:global(html[data-theme="light"]) .quickLinkAtivo span {
+  color: #15120e !important;
+}

@@ -4,7 +4,7 @@ import styles from "../styles/home.module.css";
 import CategoryButtons from "../components/quadras/CategoryButtons.jsx";
 import SearchBar from "../components/quadras/SearchBar.jsx";
 import QuadrasSection from "../components/quadras/QuadrasSection.jsx";
-import { modalidades, temModalidade } from "../mockup/dados.js";
+import { modalidades, temModalidade } from "../constantes/quadras.js";
 import { useQuadras } from "../services/quadras.js";
 
 export default function Quadras() {

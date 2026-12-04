@@ -39,6 +39,26 @@ const getSupportItems = (adminPath) => [
   ...(adminPath ? [[adminPath, "settings", "Administração"]] : []),
 ];
 
+// Administrador logado: o menu mostra o que ele faz no painel (gerenciar a
+// arena). Agendar, pagar e se inscrever são coisas do cliente.
+const adminItems = [
+  ["/administrador", "apps", "Painel"],
+  ["/administrador/usuarios", "users", "Usuários"],
+  ["/administrador/quadras", "tennis", "Quadras"],
+  ["/administrador/agendamentos", "calendar", "Agendamentos"],
+  ["/administrador/torneios", "trophy", "Torneios"],
+  ["/administrador/relatorios", "chart-histogram", "Relatórios"],
+  ["/administrador/configuracoes", "settings", "Minha conta"],
+];
+
+// Telas que o cliente vê, para o administrador conferir como estão
+const adminVisaoClienteItems = [
+  ["/home", "home", "Início"],
+  ["/quadras", "eye", "Quadras disponíveis"],
+  ["/torneios", "globe", "Torneios disponíveis"],
+  ["/sobre", "info", "Sobre"],
+];
+
 function getInitialTheme() {
   if (typeof window === "undefined") return "dark";
 
@@ -67,6 +87,10 @@ export default function UnifiedMenu() {
     }
   };
   const isPresentationPage = pathname === "/sobre";
+  // Telas da área administrativa (login, cadastro de admin e o painel):
+  // o botão "Administração" fica laranja em todas elas
+  const isAreaAdmin =
+    pathname.startsWith("/admin/") || pathname.startsWith("/administrador");
   // Cliente (token_sessao) ou administrador (token_admin) logado: troca
   // Entrar/Cadastrar pelo botão Sair.
   const isAdminAutenticado = Boolean(localStorage.getItem("token_admin"));
@@ -108,6 +132,8 @@ export default function UnifiedMenu() {
       <NavLink
         key={to}
         to={to}
+        // "end": "Painel" (/administrador) não fica marcado nos módulos
+        end
         onClick={() => setOpen(false)}
         className={({ isActive }) => (isActive ? styles.active : "")}
       >
@@ -188,14 +214,25 @@ export default function UnifiedMenu() {
                 classeBotao={styles.quickLink}
               />
             )}
+            {/* Só o botão da opção escolhida fica laranja (classe quickLinkAtivo) */}
             {adminPath && (
-              <NavLink to={adminPath} className={styles.quickLink}>
+              <NavLink
+                to={adminPath}
+                className={`${styles.quickLink} ${
+                  isAreaAdmin ? styles.quickLinkAtivo : ""
+                }`}
+              >
                 <FaUserCog />
                 <span>Administração</span>
               </NavLink>
             )}
             {!isAutenticado && (
-              <NavLink to="/login" className={styles.quickLink}>
+              <NavLink
+                to="/login"
+                className={({ isActive }) =>
+                  `${styles.quickLink} ${isActive ? styles.quickLinkAtivo : ""}`
+                }
+              >
                 <FaSignInAlt />
                 <span>Entrar</span>
               </NavLink>
@@ -203,7 +240,9 @@ export default function UnifiedMenu() {
             {!isAutenticado && (
               <NavLink
                 to="/cadastro"
-                className={`${styles.quickLink} ${styles.quickLinkPrimary}`}
+                className={({ isActive }) =>
+                  `${styles.quickLink} ${isActive ? styles.quickLinkAtivo : ""}`
+                }
               >
                 <FaUserPlus />
                 <span>Cadastrar</span>
@@ -239,10 +278,21 @@ export default function UnifiedMenu() {
           </div>
         </div>
         <div className={styles.menuScroll}>
-          <p className={styles.label}>MENU PRINCIPAL</p>
-          <nav>{renderLinks(mainItems)}</nav>
-          <p className={styles.label}>OUTROS</p>
-          <nav>{renderLinks(getSupportItems(adminPath))}</nav>
+          {isAdminAutenticado ? (
+            <>
+              <p className={styles.label}>PAINEL ADMINISTRATIVO</p>
+              <nav>{renderLinks(adminItems)}</nav>
+              <p className={styles.label}>VISÃO DO CLIENTE</p>
+              <nav>{renderLinks(adminVisaoClienteItems)}</nav>
+            </>
+          ) : (
+            <>
+              <p className={styles.label}>MENU PRINCIPAL</p>
+              <nav>{renderLinks(mainItems)}</nav>
+              <p className={styles.label}>OUTROS</p>
+              <nav>{renderLinks(getSupportItems(adminPath))}</nav>
+            </>
+          )}
         </div>
         {!isAutenticado && (
           <div className={styles.account}>

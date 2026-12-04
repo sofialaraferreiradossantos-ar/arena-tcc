@@ -34,6 +34,8 @@ router.post("/auth/admin/login", AuthController.adminLogin);
 router.post("/auth/admin/cadastro", AuthController.adminCadastro);
 router.get("/auth/admin/solicitacoes", exigirAdmin, AuthController.listarSolicitacoes);
 router.patch("/auth/admin/solicitacoes/:id/:acao", exigirAdmin, AuthController.responderSolicitacao);
+// Dados da conta do administrador logado (tela de Configurações)
+router.get("/auth/admin/conta", exigirAdmin, AuthController.contaAdmin);
 router.post("/auth/logout", AuthController.logout);
 router.get("/auth/me", AuthController.sessaoAtual);
 

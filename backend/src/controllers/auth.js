@@ -5,7 +5,33 @@ const { validarEmail, validarId } = require("../utils/validacoes");
 const { notificarAdmins } = require("../utils/notificacoes");
 
 const SALT_ROUNDS = 10;
-const sessoes = new Map();
+
+// =====================================================
+// SESSÃO COM TOKEN ASSINADO
+// O token leva os dados do usuário logado e uma assinatura (HMAC-SHA256)
+// feita com a chave SESSAO_SEGREDO do .env.local. O servidor confere a
+// assinatura e não precisa guardar as sessões na memória: assim o login
+// continua valendo quando o backend é reiniciado e só termina no "Sair".
+// =====================================================
+const SEGREDO_SESSAO =
+  process.env.SESSAO_SEGREDO ||
+  // Sem a chave configurada: deriva uma chave fixa dos dados do .env
+  crypto
+    .createHash("sha256")
+    .update(
+      `arena-beach-sessao|${process.env.BD_SENHA}|${process.env.BD_BANCO}|${process.env.ADMIN_SENHA}`,
+    )
+    .digest("hex");
+
+// Tokens de quem clicou em "Sair" (não valem mais)
+const tokensEncerrados = new Set();
+
+function assinar(conteudo) {
+  return crypto
+    .createHmac("sha256", SEGREDO_SESSAO)
+    .update(conteudo)
+    .digest("base64url");
+}
 
 // Novo administrador começa "pendente" e só entra depois que outro
 // administrador aprovar. Se for recusado, fica "recusado".
@@ -32,14 +58,32 @@ function mensagemDeBloqueio(status) {
 }
 
 function criarSessao(usuario) {
-  const token = crypto.randomUUID();
+  const conteudo = Buffer.from(
+    JSON.stringify({ usuario, criadaEm: Date.now(), id: crypto.randomUUID() }),
+  ).toString("base64url");
 
-  sessoes.set(token, {
-    usuario,
-    criadaEm: Date.now(),
-  });
+  return `${conteudo}.${assinar(conteudo)}`;
+}
 
-  return token;
+// Confere a assinatura do token e devolve a sessão (ou null)
+function lerToken(token) {
+  if (!token || tokensEncerrados.has(token)) return null;
+
+  const [conteudo, assinatura, ...resto] = String(token).split(".");
+  if (!conteudo || !assinatura || resto.length > 0) return null;
+
+  const esperada = Buffer.from(assinar(conteudo));
+  const recebida = Buffer.from(assinatura);
+  if (esperada.length !== recebida.length || !crypto.timingSafeEqual(esperada, recebida)) {
+    return null;
+  }
+
+  try {
+    const sessao = JSON.parse(Buffer.from(conteudo, "base64url").toString("utf8"));
+    return sessao?.usuario ? sessao : null;
+  } catch {
+    return null;
+  }
 }
 
 function obterToken(request) {
@@ -54,12 +98,26 @@ function obterToken(request) {
 
 // Usado pelo middleware de autenticação para saber quem está logado
 function obterSessao(request) {
-  const token = obterToken(request);
-  return token ? sessoes.get(token) || null : null;
+  return lerToken(obterToken(request));
+}
+
+// A conta da sessão continua ativa no banco? (inativada ou com acesso de
+// administrador recusado perde o acesso na hora, mesmo com o token)
+async function contaAtiva(usuario) {
+  // Conta de emergência do .env: não está na tabela usuarios
+  if (usuario.id_usu === "admin-env") return true;
+
+  const [[conta]] = await db.query(
+    "SELECT tipo_usu, status_usu FROM usuarios WHERE id_usu = ?;",
+    [usuario.id_usu],
+  );
+  if (!conta || !statusAtivo(conta.status_usu)) return false;
+  return usuario.tipo !== "admin" || conta.tipo_usu === "admin";
 }
 
 module.exports = {
   obterSessao,
+  contaAtiva,
 
   async login(request, response) {
     const { email, senha } = request.body || {};
@@ -76,7 +134,7 @@ module.exports = {
 
     try {
       const [rows] = await db.query(
-        "SELECT id_usu, nome_usu, email_usu, senha_usu, status_usu " +
+        "SELECT id_usu, nome_usu, email_usu, senha_usu, tipo_usu, status_usu " +
           "FROM usuarios WHERE LOWER(email_usu) = ? LIMIT 1;",
         [emailNormalizado],
       );
@@ -87,6 +145,16 @@ module.exports = {
       const senhaCorreta = usuarioBanco
         ? await bcrypt.compare(String(senha), usuarioBanco.senha_usu)
         : false;
+
+      // Administrador e cliente são papéis separados: conta de administrador
+      // entra só pela Área administrativa (aviso só com a senha correta,
+      // para não revelar o tipo de conta de outras pessoas)
+      if (senhaCorreta && usuarioBanco.tipo_usu === "admin") {
+        return response.status(403).json({
+          sucesso: false,
+          mensagem: "Esta é uma conta de administrador. Use a Área administrativa.",
+        });
+      }
 
       const bloqueio =
         senhaCorreta && mensagemDeBloqueio(usuarioBanco.status_usu);
@@ -383,11 +451,66 @@ module.exports = {
     }
   },
 
+  // =====================================================
+  // MINHA CONTA (administrador logado) - GET /auth/admin/conta
+  // Dados da conta para a tela de Configurações do painel.
+  // =====================================================
+  async contaAdmin(request, response) {
+    const { id_usu, nome_usu, email_usu } = request.usuario;
+
+    // Conta de emergência definida no .env: não está na tabela usuarios
+    if (id_usu === "admin-env") {
+      return response.status(200).json({
+        sucesso: true,
+        mensagem: "Dados da conta.",
+        dados: {
+          id_usu: null,
+          nome_usu,
+          email_usu,
+          tipo_usu: "admin",
+          status_usu: "ativo",
+          dt_cad: null,
+          emergencia: true,
+        },
+      });
+    }
+
+    try {
+      const [[conta]] = await db.query(
+        `SELECT id_usu, nome_usu, email_usu, tipo_usu, status_usu,
+                DATE_FORMAT(dt_cad, '%Y-%m-%d') AS dt_cad
+         FROM usuarios WHERE id_usu = ?;`,
+        [id_usu],
+      );
+
+      if (!conta) {
+        return response.status(404).json({
+          sucesso: false,
+          mensagem: "Conta não encontrada.",
+          dados: null,
+        });
+      }
+
+      return response.status(200).json({
+        sucesso: true,
+        mensagem: "Dados da conta.",
+        dados: { ...conta, emergencia: false },
+      });
+    } catch (error) {
+      return response.status(500).json({
+        sucesso: false,
+        mensagem: "Erro na requisição.",
+        dados: error.message,
+      });
+    }
+  },
+
   logout(request, response) {
     const token = obterToken(request);
 
-    if (token) {
-      sessoes.delete(token);
+    // O token de quem saiu deixa de valer
+    if (lerToken(token)) {
+      tokensEncerrados.add(token);
     }
 
     return response.status(200).json({
@@ -397,8 +520,7 @@ module.exports = {
   },
 
   sessaoAtual(request, response) {
-    const token = obterToken(request);
-    const sessao = token ? sessoes.get(token) : null;
+    const sessao = lerToken(obterToken(request));
 
     if (!sessao) {
       return response.status(401).json({

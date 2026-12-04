@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { FaTimes } from "react-icons/fa";
 
 import styles from "../../styles/agendamentos.module.css";
-import { periodosDoDia } from "../../mockup/horarios.js";
-import { dataISO, formatarData } from "../../mockup/agendamentos.js";
+import { agruparPorPeriodo } from "../../constantes/horarios.js";
+import { dataISO, formatarData } from "../../constantes/datas.js";
 import useHorariosOcupados from "../../hooks/useHorariosOcupados.js";
 
 // Janela para REMARCAR uma reserva já paga. A quadra continua a mesma
@@ -17,11 +17,13 @@ function AgendamentoForm({ agendamento, onSalvar, onFechar }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
-  const { ocupados, carregando, erro: erroHorarios } = useHorariosOcupados(
-    agendamento.quadra.id,
-    data,
-    agendamento,
-  );
+  const {
+    horarios,
+    torneio,
+    ocupados,
+    carregando,
+    erro: erroHorarios,
+  } = useHorariosOcupados(agendamento.quadra.id, data, agendamento);
 
   useEffect(() => {
     const fecharComEsc = (event) => event.key === "Escape" && onFechar();
@@ -30,11 +32,9 @@ function AgendamentoForm({ agendamento, onSalvar, onFechar }) {
   }, [onFechar]);
 
   const dataValida = data && data >= hoje;
-  // Horários do dia escolhido (no fim de semana fecha às 18h)
-  const periodos = dataValida ? periodosDoDia(data) : [];
-  const horarioNoDia = periodos.some((periodo) =>
-    periodo.horarios.includes(horario),
-  );
+  // Horários em que a quadra funciona no dia escolhido (DISPONIBILIDADES)
+  const periodos = dataValida ? agruparPorPeriodo(horarios) : [];
+  const horarioNoDia = horarios.includes(horario);
   const horarioValido = horario && horarioNoDia && !ocupados.has(horario);
   const semMudancas =
     agendamento.data === data && agendamento.horaInicio === horario;
@@ -106,6 +106,15 @@ function AgendamentoForm({ agendamento, onSalvar, onFechar }) {
           ) : erroHorarios ? (
             <p className={styles.modalDica} role="alert">
               {erroHorarios}
+            </p>
+          ) : torneio ? (
+            <p className={styles.modalDica} role="status">
+              Neste dia a quadra está reservada para o torneio {torneio}.
+              Escolha outra data.
+            </p>
+          ) : horarios.length === 0 ? (
+            <p className={styles.modalDica} role="status">
+              A quadra não funciona neste dia. Escolha outra data.
             </p>
           ) : (
             periodos.map((periodo) => (

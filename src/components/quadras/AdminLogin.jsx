@@ -75,7 +75,7 @@ export default function AdminLogin() {
             <input
               name="email"
               type="email"
-              placeholder="admin@arena-beach.com"
+              placeholder="Seu e-mail"
               autoComplete="username"
               required
             />
