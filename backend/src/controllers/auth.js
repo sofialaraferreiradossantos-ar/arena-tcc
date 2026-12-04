@@ -134,7 +134,7 @@ module.exports = {
 
     try {
       const [rows] = await db.query(
-        "SELECT id_usu, nome_usu, email_usu, senha_usu, status_usu " +
+        "SELECT id_usu, nome_usu, email_usu, senha_usu, tipo_usu, status_usu " +
           "FROM usuarios WHERE LOWER(email_usu) = ? LIMIT 1;",
         [emailNormalizado],
       );
@@ -145,6 +145,16 @@ module.exports = {
       const senhaCorreta = usuarioBanco
         ? await bcrypt.compare(String(senha), usuarioBanco.senha_usu)
         : false;
+
+      // Administrador e cliente são papéis separados: conta de administrador
+      // entra só pela Área administrativa (aviso só com a senha correta,
+      // para não revelar o tipo de conta de outras pessoas)
+      if (senhaCorreta && usuarioBanco.tipo_usu === "admin") {
+        return response.status(403).json({
+          sucesso: false,
+          mensagem: "Esta é uma conta de administrador. Use a Área administrativa.",
+        });
+      }
 
       const bloqueio =
         senhaCorreta && mensagemDeBloqueio(usuarioBanco.status_usu);

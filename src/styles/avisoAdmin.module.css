@@ -1,0 +1,119 @@
+/* Aviso para o administrador nas telas do cliente (AvisoAdministrador.jsx) */
+.aviso {
+  width: 100%;
+  max-width: 760px;
+  margin: 28px auto 0;
+  padding: 26px 28px;
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  border: 1px solid rgba(255, 136, 0, 0.45);
+  border-radius: 16px;
+  background: rgba(21, 21, 21, 0.94);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  text-align: left;
+}
+
+.icone {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(255, 136, 0, 0.14);
+  color: #ff8800;
+  font-size: 20px;
+}
+
+.aviso h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: #fff;
+}
+
+.aviso p {
+  margin: 0;
+  color: #d0d0d0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.acoes {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.botaoPrincipal,
+.botaoSecundario {
+  min-height: 42px;
+  padding: 10px 18px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: 0.2s ease;
+}
+
+.botaoPrincipal {
+  border: 1px solid #ff8800;
+  background: #ff8800;
+  color: #111;
+}
+
+.botaoPrincipal:hover {
+  background: #ff9417;
+}
+
+.botaoSecundario {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: #fff;
+}
+
+.botaoSecundario:hover {
+  border-color: #ff8800;
+  color: #ff9a2e;
+}
+
+@media (max-width: 560px) {
+  .aviso {
+    flex-direction: column;
+    padding: 22px 18px;
+  }
+
+  .acoes a {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+:global(html[data-theme="light"]) .aviso {
+  border-color: rgba(200, 90, 0, 0.35);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+  color: #111;
+}
+
+:global(html[data-theme="light"]) .aviso h2 {
+  color: #000;
+}
+
+:global(html[data-theme="light"]) .aviso p {
+  color: #444;
+}
+
+:global(html[data-theme="light"]) .botaoSecundario {
+  border-color: #d5dde6;
+  color: #111;
+}
+
+:global(html[data-theme="light"]) .botaoSecundario:hover {
+  border-color: #ff8800;
+  color: #c85a00;
+}

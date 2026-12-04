@@ -6,6 +6,7 @@ import {
 } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import styles from "../../styles/home.module.css";
+import { ehAdministrador } from "../../services/sessao.js";
 
 export default function Home() {
   return (
@@ -22,9 +23,16 @@ export default function Home() {
               esporte.
             </p>
             <div className={styles.heroActions}>
-              <Link to="/agendar-horario" className={styles.secondaryAction}>
-                Agendar horário
-              </Link>
+              {/* Administrador gerencia a arena; quem agenda é o cliente */}
+              {ehAdministrador() ? (
+                <Link to="/administrador" className={styles.secondaryAction}>
+                  Abrir o painel
+                </Link>
+              ) : (
+                <Link to="/agendar-horario" className={styles.secondaryAction}>
+                  Agendar horário
+                </Link>
+              )}
               <Link to="/quadras" className={styles.secondaryAction}>
                 Ver quadras
               </Link>

@@ -16,8 +16,9 @@ import {
 } from "react-icons/fa";
 
 import styles from "../styles/torneioDetalhes.module.css";
+import { ehAdministrador } from "../services/sessao.js";
 
-import { CATEGORIAS_CLIENTE, NIVEIS } from "../mockup/torneios.js";
+import { CATEGORIAS_CLIENTE, NIVEIS } from "../constantes/torneios.js";
 import {
   buscarEquipes,
   buscarTorneio,
@@ -218,7 +219,12 @@ function TorneioDetalhes() {
 
         {/* BOTÃO */}
 
-        {torneio.aceitaInscricao && temEquipeComVaga ? (
+        {ehAdministrador() ? (
+          // Administrador gerencia o torneio pelo painel (equipes e inscritos)
+          <Link to="/administrador/torneios" className={styles.inscrever}>
+            Gerenciar no painel
+          </Link>
+        ) : torneio.aceitaInscricao && temEquipeComVaga ? (
           <Link
             to={`/inscricao/${torneio.id}`}
             className={styles.inscrever}

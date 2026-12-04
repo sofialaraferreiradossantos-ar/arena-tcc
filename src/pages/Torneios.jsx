@@ -10,7 +10,7 @@ import MinhaCategoriaForm from "../components/torneios/MinhaCategoriaForm";
 import {
   carregarMinhaCategoria,
   salvarMinhaCategoria,
-} from "../mockup/torneios.js";
+} from "../constantes/torneios.js";
 
 import { buscarTorneios, torneioCombina } from "../services/torneios.js";
 

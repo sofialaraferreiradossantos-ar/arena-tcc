@@ -8,7 +8,7 @@ import AgendamentoTabs from "../components/agendamento/AgendamentoTabs";
 import AgendamentoCard from "../components/agendamento/Agendamentocard";
 import AgendamentoForm from "../components/agendamento/AgendamentoForm";
 
-import { dataISO, formatarData } from "../mockup/agendamentos.js";
+import { dataISO, formatarData } from "../constantes/datas.js";
 import { requisicaoApi } from "../services/api.js";
 
 const STATUS = {

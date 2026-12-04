@@ -1,5 +1,5 @@
 import styles from "../../styles/home.module.css";
-import { modalidades } from "../../mockup/dados.js";
+import { modalidades } from "../../constantes/quadras.js";
 
 export default function CategoryButtons({ categoria, setCategoria }) {
   return (

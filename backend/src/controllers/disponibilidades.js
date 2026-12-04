@@ -56,23 +56,44 @@ module.exports = {
     // =====================================================
     // LISTAR DISPONIBILIDADES - GET
     // =====================================================
+    // Filtros opcionais: ?id_qd=1 (uma quadra) e ?status=todos (inclui os
+    // dias fechados, usado no painel do administrador)
     async listarDisponibilidades(request, response) {
         try {
 
+            const { id_qd } = request.query;
+            const todos = String(request.query.status ?? "").toLowerCase() === "todos";
+
+            if (id_qd !== undefined && !validarId(id_qd)) {
+                return response.status(400).json({ sucesso: false, mensagem: "O id da quadra deve ser numérico.", dados: null });
+            }
+
+            const filtros = [];
+            const valores = [];
+            if (!todos) filtros.push("status_disp = 'disponivel'");
+            if (id_qd !== undefined) {
+                filtros.push("id_qd = ?");
+                valores.push(id_qd);
+            }
+
+            // Ordem da semana: Segunda ... Domingo
             const sql = `
                 SELECT
                     id_disp,
                     id_qd,
                     dia_semana,
-                    hora_inicio,
-                    hora_fim,
+                    TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
+                    TIME_FORMAT(hora_fim, '%H:%i') AS hora_fim,
                     status_disp
                 FROM disponibilidades
-                WHERE status_disp = 'disponivel'
-                ORDER BY id_disp;
+                ${filtros.length ? `WHERE ${filtros.join(" AND ")}` : ""}
+                ORDER BY id_qd,
+                    FIELD(dia_semana, 'Segunda-feira', 'Terça-feira', 'Quarta-feira',
+                          'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo'),
+                    hora_inicio;
             `;
 
-            const [rows] = await db.query(sql);
+            const [rows] = await db.query(sql, valores);
 
             return response.status(200).json({
                 sucesso: true,

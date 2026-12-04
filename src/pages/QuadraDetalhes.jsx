@@ -1,13 +1,9 @@
-import { useState } from "react";
-
-import { FaBars, FaTimes } from "react-icons/fa";
-
-import { Link, useParams, useLocation } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import styles from "../styles/quadras.module.css";
 
-import logo from "../assets/logo.jpeg";
 import { formatarValor, useQuadras } from "../services/quadras.js";
+import { ehAdministrador } from "../services/sessao.js";
 
 // Estrutura da arena (é a mesma em todas as quadras)
 const ESTRUTURA = [
@@ -24,14 +20,6 @@ function QuadraDetalhes() {
   const quadraSelecionada =
     quadras.find((item) => item.id === Number(id)) || quadras[0];
 
-  const [menuAberto, setMenuAberto] = useState(false);
-
-  const location = useLocation();
-
-  const fecharMenu = () => {
-    setMenuAberto(false);
-  };
-
   if (!quadraSelecionada) {
     return (
       <div className={styles.detailsContainer}>
@@ -47,95 +35,7 @@ function QuadraDetalhes() {
 
   return (
     <div className={styles.detailsContainer}>
-      {/* FUNDO ESCURO */}
-      {menuAberto && (
-        <div className={styles.menuOverlay} onClick={fecharMenu} />
-      )}
-
-      {/* MENU LATERAL */}
-      <aside
-        className={`${styles.sidebarMenu} ${menuAberto ? styles.open : ""}`}
-      >
-        <button
-          className={styles.closeMenu}
-          onClick={fecharMenu}
-          aria-label="Fechar menu"
-        >
-          <FaTimes />
-        </button>
-
-        <img src={logo} alt="Arena Beach" />
-
-        <Link
-          to="/home"
-          onClick={fecharMenu}
-          className={location.pathname === "/home" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>🏠</span>
-          Início
-        </Link>
-
-        <Link
-          to="/quadra"
-          onClick={fecharMenu}
-          className={
-            location.pathname === "/quadras" || location.pathname === "/quadra"
-              ? styles.active
-              : ""
-          }
-        >
-          <span className={styles.menuEmoji}>🎾</span>
-          Quadras
-        </Link>
-
-        <Link
-          to="/agendar-horario"
-          onClick={fecharMenu}
-          className={
-            location.pathname === "/agendar-horario" ? styles.active : ""
-          }
-        >
-          <span className={styles.menuEmoji}>🕐</span>
-          Agendar Horário
-        </Link>
-
-        <Link
-          to="/agendamentos"
-          onClick={fecharMenu}
-          className={location.pathname === "/agendamentos" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>📅</span>
-          Agendamentos
-        </Link>
-
-        <Link
-          to="/torneios"
-          onClick={fecharMenu}
-          className={location.pathname === "/torneios" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>🏆</span>
-          Torneios
-        </Link>
-
-        <Link
-          to="/pagamento"
-          onClick={fecharMenu}
-          className={location.pathname === "/pagamento" ? styles.active : ""}
-        >
-          <span className={styles.menuEmoji}>💳</span>
-          Pagamento
-        </Link>
-
-        <Link to="/" onClick={fecharMenu} className={styles.sair}>
-          <span className={styles.menuEmoji}>🚪</span>
-          Sair
-        </Link>
-      </aside>
-
-      {/* BOTÃO PARA ABRIR */}
-      <FaBars className={styles.menuIcon} onClick={() => setMenuAberto(true)} />
-
-      {/* O botão Voltar agora fica no menu do topo (UnifiedMenu) */}
+      {/* O menu, o cabeçalho e o botão Voltar vêm do UnifiedMenu (compartilhado) */}
 
       {/* TÍTULO */}
       <h1 className={styles.titleDetails}>
@@ -200,7 +100,12 @@ function QuadraDetalhes() {
             às 22h; sábado e domingo, das 08h às 18h
           </div>
 
-          {quadraSelecionada.available ? (
+          {ehAdministrador() ? (
+            // Administrador gerencia as quadras pelo painel
+            <Link to="/administrador/quadras" className={styles.agendarPrimary}>
+              Gerenciar no painel
+            </Link>
+          ) : quadraSelecionada.available ? (
             <Link to="/agendar-horario" className={styles.agendarPrimary}>
               Agendar horário
             </Link>

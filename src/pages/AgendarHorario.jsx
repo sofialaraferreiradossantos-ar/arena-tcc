@@ -1,8 +1,10 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "../styles/agendarHorario.module.css";
-import { periodosDoDia } from "../mockup/horarios.js";
+import { agruparPorPeriodo } from "../constantes/horarios.js";
 import useHorariosOcupados from "../hooks/useHorariosOcupados.js";
+import AvisoAdministrador from "../components/AvisoAdministrador.jsx";
+import { ehAdministrador } from "../services/sessao.js";
 
 const apiUrl = (path) =>
   `${(import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "")}${path}`;
@@ -146,7 +148,10 @@ function AgendarHorario() {
   };
 
   // Horários já reservados no banco para a quadra e o dia escolhidos
+  // e os horários em que a quadra funciona nesse dia (DISPONIBILIDADES)
   const {
+    horarios: horariosDaQuadra,
+    torneio: torneioNoDia,
     ocupados,
     carregando: carregandoHorarios,
     erro: erroHorarios,
@@ -161,6 +166,7 @@ function AgendarHorario() {
     dataSelecionada &&
     horario &&
     !carregandoHorarios &&
+    horariosDaQuadra.includes(horario) &&
     !ocupados.has(horario);
 
   const irParaPagamento = () => {
@@ -180,6 +186,27 @@ function AgendarHorario() {
       },
     });
   };
+
+  // Administrador não agenda como cliente: em vez do formulário, o aviso
+  // com o caminho certo no painel (depois de todos os hooks da tela)
+  if (ehAdministrador()) {
+    return (
+      <div className={styles.mainContent}>
+        <div className={styles.pageTitle}>
+          <h1>
+            Agendar <span>Horário</span>
+          </h1>
+          <p>Escolha a quadra, a data e o horário desejado.</p>
+        </div>
+        <AvisoAdministrador
+          titulo="O agendamento é feito pelo cliente"
+          texto="Você está na conta de administrador. Os clientes agendam e pagam por esta tela. Para registrar uma reserva para um cliente (por exemplo, um mensalista que ligou para a arena), use Nova reserva em Agendamentos, no painel."
+          destino="/administrador/agendamentos"
+          rotulo="Abrir Agendamentos do painel"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.mainContent}>
@@ -336,8 +363,17 @@ function AgendarHorario() {
               <p className={styles.hintText} role="alert">
                 {erroHorarios}
               </p>
+            ) : torneioNoDia ? (
+              <p className={styles.hintText} role="status">
+                Neste dia a {nomeQuadra} está reservada para o torneio{" "}
+                <strong>{torneioNoDia}</strong>. Escolha outra data ou quadra.
+              </p>
+            ) : horariosDaQuadra.length === 0 ? (
+              <p className={styles.hintText} role="status">
+                A {nomeQuadra} não funciona neste dia. Escolha outra data.
+              </p>
             ) : (
-              periodosDoDia(dataSelecionada).map((periodo) => (
+              agruparPorPeriodo(horariosDaQuadra).map((periodo) => (
                 <div key={periodo.label} className={styles.periodo}>
                   <span className={styles.periodoLabel}>{periodo.label}</span>
 

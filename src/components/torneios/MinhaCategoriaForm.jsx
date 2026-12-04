@@ -6,7 +6,7 @@ import {
   CATEGORIAS_CLIENTE,
   NIVEIS,
   TIPOS_TORNEIO,
-} from "../../mockup/torneios.js";
+} from "../../constantes/torneios.js";
 
 // "genero" guarda o tipo de torneio escolhido (Feminino, Masculino ou Misto)
 const GRUPOS = [

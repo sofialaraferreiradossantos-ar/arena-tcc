@@ -1,7 +1,7 @@
 import styles from "../../styles/home.module.css";
 
 import QuadraCard from "./QuadraCard";
-import { nomesModalidades } from "../../mockup/dados.js";
+import { nomesModalidades } from "../../constantes/quadras.js";
 
 function QuadrasSection({ quadras }) {
   return (

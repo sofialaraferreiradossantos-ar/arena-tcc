@@ -7,11 +7,13 @@ import {
   FaUsers,
 } from "react-icons/fa";
 import styles from "../styles/inscricao.module.css";
+import AvisoAdministrador from "../components/AvisoAdministrador.jsx";
+import { ehAdministrador } from "../services/sessao.js";
 import {
   CATEGORIAS_CLIENTE,
   NIVEIS,
   carregarMinhaCategoria,
-} from "../mockup/torneios.js";
+} from "../constantes/torneios.js";
 import {
   buscarEquipes,
   buscarTorneio,
@@ -34,7 +36,7 @@ function InscricaoTorneio() {
   const navigate = useNavigate();
   const usuario = usuarioLogado();
   // Administrador logado não se inscreve: precisa de uma conta de cliente
-  const ehAdmin = !usuario && Boolean(localStorage.getItem("token_admin"));
+  const ehAdmin = ehAdministrador();
 
   // Torneio do banco de dados (GET /torneios)
   const [torneio, setTorneio] = useState(null);
@@ -114,6 +116,32 @@ function InscricaoTorneio() {
       setEnviando(false);
     }
   };
+
+  // Administrador não se inscreve como cliente: aviso com o caminho do painel
+  if (ehAdmin) {
+    return (
+      <div className={styles.pageWrapper}>
+        <div className={styles.mainContent}>
+          <div className={styles.header}>
+            <div>
+              <h1>
+                Inscrição no <span>Torneio</span>
+              </h1>
+              <p className={styles.subtitle}>
+                Escolha a sua equipe e preencha seus dados para garantir a vaga.
+              </p>
+            </div>
+          </div>
+          <AvisoAdministrador
+            titulo="A inscrição é feita pelo cliente"
+            texto="Você está na conta de administrador. Os clientes se inscrevem e escolhem a equipe por esta tela. No painel você cadastra as equipes de cada torneio e vê quem se inscreveu."
+            destino="/administrador/torneios"
+            rotulo="Abrir Torneios do painel"
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (carregando || !torneio) {
     return (
@@ -209,17 +237,12 @@ function InscricaoTorneio() {
             <p>
               {usuario
                 ? `Inscrição em nome de ${usuario.nome_usu} (${usuario.email_usu}).`
-                : ehAdmin
-                  ? "Você está logado como administrador. Para se inscrever, saia e entre com uma conta de cliente."
-                  : "Entre na sua conta para se inscrever."}
+                : "Entre na sua conta para se inscrever."}
             </p>
 
             {precisaLogin ? (
-              <Link
-                to={ehAdmin ? "/logout" : "/login"}
-                className={styles.confirmarButton}
-              >
-                {ehAdmin ? "Sair da conta de administrador" : "Entrar na minha conta"}
+              <Link to="/login" className={styles.confirmarButton}>
+                Entrar na minha conta
               </Link>
             ) : !temVaga ? (
               <p role="alert">

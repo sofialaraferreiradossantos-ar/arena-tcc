@@ -63,6 +63,35 @@ function validarCamposTorneio(dados) {
     return null;
 }
 
+// O torneio ocupa a quadra o dia todo (as reservas desse dia ficam
+// bloqueadas, ver utils/agendamento.js). Por isso o local precisa ser uma
+// quadra cadastrada e não pode ter reservas nem outro torneio na data.
+// Retorna a mensagem de erro ou null.
+async function conferirLocalDoTorneio(local_torn, dt_torn, ignorarTorneio = 0) {
+    const [[quadra]] = await db.query(
+        "SELECT id_qd, nome_qd FROM quadras WHERE nome_qd = ?;",
+        [String(local_torn ?? "").trim()]
+    );
+    if (!quadra) return "Escolha uma das quadras cadastradas como local do torneio.";
+
+    const [[outro]] = await db.query(
+        `SELECT nome_torn FROM torneios
+         WHERE local_torn = ? AND dt_torn = ? AND status_torn <> 'inativo' AND id_torn <> ?
+         LIMIT 1;`,
+        [quadra.nome_qd, dt_torn, ignorarTorneio]
+    );
+    if (outro) return `A ${quadra.nome_qd} já recebe o torneio ${outro.nome_torn} nesse dia.`;
+
+    const [[{ reservas }]] = await db.query(
+        "SELECT COUNT(*) AS reservas FROM agendamentos WHERE id_qd = ? AND dt_agend = ? AND status_agend <> 'cancelado';",
+        [quadra.id_qd, dt_torn]
+    );
+    if (Number(reservas) > 0) {
+        return `Já existe${Number(reservas) > 1 ? "m" : ""} ${reservas} reserva${Number(reservas) > 1 ? "s" : ""} na ${quadra.nome_qd} nesse dia. Cancele em Agendamentos ou escolha outra quadra ou data.`;
+    }
+    return null;
+}
+
 module.exports = {
 
     // =====================================================
@@ -170,6 +199,11 @@ module.exports = {
                 });
             }
 
+            const erroLocal = await conferirLocalDoTorneio(local_torn, dt_torn);
+            if (erroLocal) {
+                return response.status(409).json({ sucesso: false, mensagem: erroLocal, dados: null });
+            }
+
             const sql = `
                 INSERT INTO torneios
                     (
@@ -266,6 +300,24 @@ module.exports = {
                     mensagem: erro,
                     dados: null
                 });
+            }
+
+            // Mudou a data ou o local: confere a quadra nesse dia
+            if (dados.dt_torn !== undefined || dados.local_torn !== undefined) {
+                const [[atual]] = await db.query(
+                    "SELECT DATE_FORMAT(dt_torn, '%Y-%m-%d') AS dt_torn, local_torn, status_torn FROM torneios WHERE id_torn = ?;",
+                    [id]
+                );
+                if (atual && (dados.status_torn ?? atual.status_torn) !== "inativo") {
+                    const erroLocal = await conferirLocalDoTorneio(
+                        dados.local_torn ?? atual.local_torn,
+                        dados.dt_torn ?? atual.dt_torn,
+                        id
+                    );
+                    if (erroLocal) {
+                        return response.status(409).json({ sucesso: false, mensagem: erroLocal, dados: null });
+                    }
+                }
             }
 
             // Mapeamento dos campos válidos (dt_cad não é editável)

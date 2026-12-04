@@ -1,9 +1,9 @@
 // Torneios vindos do banco (GET /torneios), no formato usado pelas telas
 // de lista, detalhes e inscrição.
 import { requisicaoApi } from "./api.js";
-import quadra1 from "../mockup/imagens/quadra1.jpg";
-import quadra2 from "../mockup/imagens/quadra2.jpg";
-import quadra3 from "../mockup/imagens/quadra3.jpg";
+import quadra1 from "../assets/arena/quadra1.jpg";
+import quadra2 from "../assets/arena/quadra2.jpg";
+import quadra3 from "../assets/arena/quadra3.jpg";
 
 // Fotos da arena usadas quando não há foto de quadra cadastrada
 const FOTOS_ARENA = [quadra1, quadra2, quadra3];
