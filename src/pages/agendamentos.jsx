@@ -11,6 +11,8 @@ import AgendamentoForm from "../components/agendamento/AgendamentoForm";
 import { dataISO, formatarData } from "../constantes/datas.js";
 import { requisicaoApi } from "../services/api.js";
 
+const POR_PAGINA = 4;
+
 const STATUS = {
   confirmado: { texto: "Pago e confirmado", tipo: "confirmado" },
   pendente: { texto: "Aguardando pagamento", tipo: "pendente" },
@@ -20,7 +22,7 @@ function Agendamentos() {
   const navigate = useNavigate();
   const logado = Boolean(localStorage.getItem("token_sessao"));
 
-  const [tabAtiva, setTabAtiva] = useState("proximo");
+  const [pagina, setPagina] = useState(0);
   const [agendamentos, setAgendamentos] = useState([]);
   const [carregando, setCarregando] = useState(logado);
   const [erro, setErro] = useState("");
@@ -54,15 +56,31 @@ function Agendamentos() {
     return () => clearTimeout(timer);
   }, [aviso]);
 
-  // Próximos = de hoje em diante; anteriores = datas que já passaram.
   const hoje = dataISO(new Date());
   const agora = new Date().toTimeString().slice(0, 5);
   const aindaVai = (agendamento) =>
     agendamento.data > hoje ||
     (agendamento.data === hoje && agendamento.horaInicio > agora);
 
-  const filtrados = agendamentos.filter((agendamento) =>
-    tabAtiva === "proximo" ? agendamento.data >= hoje : agendamento.data < hoje,
+  // Ordem: primeiro os que ainda vão acontecer (do mais próximo ao mais
+  // distante), depois os que já passaram (do mais recente ao mais antigo)
+  const quando = (agendamento) => `${agendamento.data} ${agendamento.horaInicio}`;
+  const ordenados = [
+    ...agendamentos
+      .filter(aindaVai)
+      .sort((a, b) => quando(a).localeCompare(quando(b))),
+    ...agendamentos
+      .filter((agendamento) => !aindaVai(agendamento))
+      .sort((a, b) => quando(b).localeCompare(quando(a))),
+  ];
+
+  // 4 cards por página: a página seguinte só existe quando passa de 4
+  const totalPaginas = Math.max(1, Math.ceil(ordenados.length / POR_PAGINA));
+  // Se um cancelamento esvaziar a última página, volta para a anterior
+  const paginaAtual = Math.min(pagina, totalPaginas - 1);
+  const filtrados = ordenados.slice(
+    paginaAtual * POR_PAGINA,
+    (paginaAtual + 1) * POR_PAGINA,
   );
 
   // Administrador vê todas as reservas (com quem fez) no painel
@@ -101,7 +119,7 @@ function Agendamentos() {
 
     setAviso(resultado.mensagem);
     setRemarcando(null);
-    setTabAtiva("proximo");
+    setPagina(0);
     carregar();
   }
 
@@ -127,7 +145,11 @@ function Agendamentos() {
         {/* ABAS + NOVO AGENDAMENTO */}
 
         <section className={styles.tabsComAcao}>
-          <AgendamentoTabs tabAtiva={tabAtiva} onTabChange={setTabAtiva} />
+          <AgendamentoTabs
+            pagina={paginaAtual}
+            totalPaginas={totalPaginas}
+            onMudarPagina={setPagina}
+          />
 
           <button
             type="button"
@@ -182,7 +204,7 @@ function Agendamentos() {
 
               <h2>Nenhum agendamento encontrado</h2>
 
-              <p>Você não possui agendamentos nesta categoria.</p>
+              <p>Você ainda não possui agendamentos.</p>
             </div>
           )}
 

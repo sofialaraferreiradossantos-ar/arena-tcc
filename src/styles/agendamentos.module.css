@@ -531,6 +531,21 @@
   color: #111;
 }
 
+/* Paginação: botão sem página para ir fica apagado */
+.tabs button:disabled,
+.tabs button:disabled:hover {
+  border-color: #292929;
+  background: #111;
+  color: #999;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.paginaInfo {
+  color: #888;
+  font-size: 13px;
+}
+
 /* =========================================================
    ÃREA DOS CARDS
 ========================================================= */
@@ -1461,6 +1476,17 @@
   border-color: #ff8800;
   background: #ff8800;
   color: #111;
+}
+
+:global(html[data-theme="light"]) .tabs button:disabled,
+:global(html[data-theme="light"]) .tabs button:disabled:hover {
+  border-color: #dbe2e9;
+  background: #f7f8fa;
+  color: #666666;
+}
+
+:global(html[data-theme="light"]) .paginaInfo {
+  color: #666666;
 }
 
 :global(html[data-theme="light"]) .card {
