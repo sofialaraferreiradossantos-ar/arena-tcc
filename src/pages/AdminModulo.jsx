@@ -906,12 +906,6 @@ function ConteudoModulo({ modulo }) {
                   {salvandoId === "senha" ? "Salvando..." : "Trocar senha"}
                 </button>
               </form>
-            ) : conta?.emergencia ? (
-              <p className={styles.recordsEmpty}>
-                Esta é a conta de acesso de emergência, definida no arquivo
-                .env do servidor. O nome, o e-mail e a senha dela são alterados
-                nesse arquivo.
-              </p>
             ) : null}
             {erroBanco && (
               <p className={styles.errorMessage} role="alert">
@@ -985,7 +979,14 @@ function ConteudoModulo({ modulo }) {
               )}
               {rows.map((row, index) => (
                 <div key={`${row.id}-${index}`}>
-                  <article className={styles.recordRow}>
+                  <article
+                    className={[
+                      styles.recordRow,
+                      // colunas fixas: alinhado mesmo quando a linha não tem botão
+                      fonte === "agendamentos" ? styles.recordRowAgendamento : "",
+                      fonte === "usuarios" ? styles.recordRowUsuario : "",
+                    ].join(" ")}
+                  >
                     <div>
                       <strong>{row.name}</strong>
                       <span>{row.detail}</span>

@@ -724,6 +724,31 @@
   background: rgba(8, 8, 8, 0.45);
 }
 
+/* Agendamentos e Usuários: colunas com largura fixa, para tudo ficar
+   alinhado mesmo nas linhas sem botão (ex.: reserva já cancelada) */
+.recordRowAgendamento {
+  grid-template-columns: minmax(190px, 1.2fr) minmax(200px, 1fr) 150px 140px;
+}
+
+.recordRowUsuario {
+  grid-template-columns: minmax(190px, 1.2fr) minmax(170px, 1fr) 110px 230px;
+}
+
+.recordRowAgendamento .recordRole,
+.recordRowUsuario .recordRole {
+  justify-items: center;
+  text-align: center;
+}
+
+.recordRowAgendamento .status,
+.recordRowUsuario .status {
+  justify-self: center;
+}
+
+.recordRowAgendamento .rowButton {
+  justify-self: end;
+}
+
 .recordRow > div {
   display: grid;
   gap: 5px;
@@ -1164,6 +1189,13 @@
 
   .recordRole {
     grid-column: 1;
+  }
+
+  /* No celular as colunas se empilham: "Feito por" volta para a esquerda */
+  .recordRowAgendamento .recordRole,
+  .recordRowUsuario .recordRole {
+    justify-items: start;
+    text-align: left;
   }
 
   .recordRow .status,
